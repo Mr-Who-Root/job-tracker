@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>How to use · Job Tracker</title>
-  <meta name="description" content="Step-by-step guide to Job Tracker: profile, calendar, entries, PDF reports, JSON backup and themes.">
+  <meta name="description" content="Step-by-step guide to Job Tracker: profile, calendar, entries, search, monthly summary, PDF reports, JSON backup, installing the app and themes.">
   <meta name="theme-color" content="#ECEAE1">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <script src="js/theme.js"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
@@ -44,16 +46,20 @@
       <a href="#profile"><span>01</span>Profile</a>
       <a href="#calendar"><span>02</span>Pick a date</a>
       <a href="#add"><span>03</span>Add an entry</a>
-      <a href="#edit"><span>04</span>Edit or delete</a>
-      <a href="#pdf"><span>05</span>Export a PDF</a>
-      <a href="#backup"><span>06</span>Backup and transfer</a>
-      <a href="#theme"><span>07</span>Light and dark</a>
-      <a href="#notes"><span>08</span>Good to know</a>
+      <a href="#views"><span>04</span>Cards or list</a>
+      <a href="#edit"><span>05</span>Edit, delete, status</a>
+      <a href="#search"><span>06</span>Search</a>
+      <a href="#summary"><span>07</span>Monthly summary</a>
+      <a href="#pdf"><span>08</span>Export or share a PDF</a>
+      <a href="#backup"><span>09</span>Backup and transfer</a>
+      <a href="#install"><span>10</span>Install and offline</a>
+      <a href="#theme"><span>11</span>Light and dark</a>
+      <a href="#notes"><span>12</span>Good to know</a>
     </nav>
 
     <figure class="shot shot-wide">
-      <img class="shot-light" src="assets/help/overview-light.png" width="1200" height="860" loading="lazy" alt="Job Tracker on a laptop: your name at the top, the calendar and export panel on the left, the selected day and its entries on the right.">
-      <img class="shot-dark" src="assets/help/overview-dark.png" width="1200" height="860" loading="lazy" alt="Job Tracker on a laptop: your name at the top, the calendar and export panel on the left, the selected day and its entries on the right.">
+      <img class="shot-light" src="assets/help/overview-light.png" width="1280" height="900" loading="lazy" alt="Job Tracker on a laptop: your name at the top; search, the calendar and the monthly summary on the left; the selected day, the entry form and its entries on the right.">
+      <img class="shot-dark" src="assets/help/overview-dark.png" width="1280" height="900" loading="lazy" alt="Job Tracker on a laptop: your name at the top; search, the calendar and the monthly summary on the left; the selected day, the entry form and its entries on the right.">
       <figcaption>On a laptop the calendar sits beside the selected day. On a phone the same sections stack in one column.</figcaption>
     </figure>
 
@@ -119,64 +125,153 @@
           <h3 id="add-title">Add an entry</h3>
           <ol class="help-list">
             <li>Select the date the work was done.</li>
-            <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>.</li>
-            <li>Type a <strong>Description</strong> of what was done. It is optional and can run over several lines.</li>
-            <li>Press <strong>Save entry</strong>. The entry appears as a card below, and the form clears so you can add the next one.</li>
+            <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>. Names you have used before are offered as you type, so you can pick one instead of retyping it.</li>
+            <li>Type a <strong>Description</strong> of what was done. It can run over several lines.</li>
+            <li>Fill in any of the extra details:
+              <ul class="help-options">
+                <li><strong>Contact person</strong> is who you dealt with. Earlier contacts are suggested as you type.</li>
+                <li><strong>Hours</strong> is the time spent, such as 2 or 1.5.</li>
+                <li><strong>Status</strong> is <strong>Done</strong> unless you switch it to <strong>Pending</strong> for work that still needs finishing.</li>
+              </ul>
+            </li>
+            <li>Press <strong>Save entry</strong>. The entry appears below, and the form clears so you can add the next one.</li>
           </ol>
-          <p>Repeat for every company you worked with that day. There is no limit on entries per date, and the number beside the date keeps count.</p>
+          <p>Only the company name is required. Repeat for every company you worked with that day; the panel beside the date keeps count of the entries and the hours logged.</p>
           <p class="help-tip">Entries are stored the moment you save them. While typing a description, <span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span> (<span class="keys"><kbd>⌘</kbd> + <kbd>Enter</kbd></span> on a Mac) saves without reaching for the button.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
-            <img class="shot-light" src="assets/help/add-entry-light.png" width="358" height="514" loading="lazy" alt="The selected date with the Add an entry form filled in: company name Globex and a one-line description.">
-            <img class="shot-dark" src="assets/help/add-entry-dark.png" width="358" height="514" loading="lazy" alt="The selected date with the Add an entry form filled in: company name Globex and a one-line description.">
-            <figcaption>Fill in the two boxes, then Save entry.</figcaption>
-          </figure>
-          <figure class="shot">
-            <img class="shot-light" src="assets/help/entries-light.png" width="358" height="472" loading="lazy" alt="Three saved entries shown as coloured cards, each with a company name, description, and Edit and Delete buttons.">
-            <img class="shot-dark" src="assets/help/entries-dark.png" width="358" height="472" loading="lazy" alt="Three saved entries shown as coloured cards, each with a company name, description, and Edit and Delete buttons.">
-            <figcaption>Saved entries for the day, in the order you added them.</figcaption>
+            <img class="shot-light" src="assets/help/add-entry-light.png" width="358" height="687" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, description, contact person, hours and a Done or Pending status.">
+            <img class="shot-dark" src="assets/help/add-entry-dark.png" width="358" height="687" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, description, contact person, hours and a Done or Pending status.">
+            <figcaption>Fill in what you need, then Save entry.</figcaption>
           </figure>
         </div>
       </section>
 
       <!-- 04 -->
-      <section class="help-step" id="edit" aria-labelledby="edit-title">
+      <section class="help-step is-stacked" id="views" aria-labelledby="views-title">
         <div class="help-body">
           <span class="help-num">04</span>
-          <h3 id="edit-title">Edit or delete an entry</h3>
-          <h4>To edit</h4>
+          <h3 id="views-title">See entries as cards or as a list</h3>
           <ol class="help-list">
-            <li>Press <strong>Edit</strong> on the entry's card.</li>
-            <li>Change the company name or the description.</li>
-            <li>Press <strong>Save</strong>. To leave it as it was, press <strong>Cancel</strong> or the <kbd>Esc</kbd> key.</li>
+            <li>Above a day's entries, use the <strong>Cards</strong> / <strong>List</strong> switch.</li>
+            <li><strong>Cards</strong> shows each entry as a coloured card, which is easy to read on a phone.</li>
+            <li><strong>List</strong> shows the same entries as a table with one row each: company, description, contact, hours and status.</li>
           </ol>
-          <h4>To delete</h4>
-          <ol class="help-list">
-            <li>Press <strong>Delete</strong> on the entry's card.</li>
-            <li>The card asks “Delete this entry?”. Press <strong>Delete</strong> again to confirm, or <strong>Cancel</strong> to keep it.</li>
-          </ol>
-          <p class="help-tip">A deleted entry cannot be brought back, which is why the card asks twice.</p>
+          <p>Everything works the same in both views, and your choice is remembered. On a narrow phone the table can be swiped sideways to reach the last columns.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
-            <img class="shot-light" src="assets/help/entry-edit-light.png" width="358" height="286" loading="lazy" alt="An entry card in edit mode with editable company name and description boxes, and Cancel and Save buttons.">
-            <img class="shot-dark" src="assets/help/entry-edit-dark.png" width="358" height="286" loading="lazy" alt="An entry card in edit mode with editable company name and description boxes, and Cancel and Save buttons.">
-            <figcaption>Editing happens inside the card.</figcaption>
+            <img class="shot-light" src="assets/help/entries-light.png" width="358" height="654" loading="lazy" alt="Three entries as coloured cards, each with a company, description, status, contact and hours, and Edit and Delete buttons.">
+            <img class="shot-dark" src="assets/help/entries-dark.png" width="358" height="654" loading="lazy" alt="Three entries as coloured cards, each with a company, description, status, contact and hours, and Edit and Delete buttons.">
+            <figcaption>Cards view.</figcaption>
           </figure>
-          <figure class="shot">
-            <img class="shot-light" src="assets/help/entry-delete-light.png" width="358" height="142" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
-            <img class="shot-dark" src="assets/help/entry-delete-dark.png" width="358" height="142" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
-            <figcaption>Delete asks for confirmation first.</figcaption>
+          <figure class="shot shot-full">
+            <img class="shot-light" src="assets/help/entries-list-light.png" width="712" height="319" loading="lazy" alt="The same three entries as a table with columns for number, company, description, contact, hours and status, and edit and delete buttons at the end of each row.">
+            <img class="shot-dark" src="assets/help/entries-list-dark.png" width="712" height="319" loading="lazy" alt="The same three entries as a table with columns for number, company, description, contact, hours and status, and edit and delete buttons at the end of each row.">
+            <figcaption>List view: the same entries as a table.</figcaption>
           </figure>
         </div>
       </section>
 
       <!-- 05 -->
-      <section class="help-step" id="pdf" aria-labelledby="pdf-title">
+      <section class="help-step" id="edit" aria-labelledby="edit-title">
         <div class="help-body">
           <span class="help-num">05</span>
-          <h3 id="pdf-title">Export a PDF report</h3>
+          <h3 id="edit-title">Edit, delete or change the status</h3>
+          <h4>To edit</h4>
+          <ol class="help-list">
+            <li>Press <strong>Edit</strong> on the entry (the pencil button in list view).</li>
+            <li>Change any of the details.</li>
+            <li>Press <strong>Save</strong>. To leave it as it was, press <strong>Cancel</strong> or the <kbd>Esc</kbd> key.</li>
+          </ol>
+          <h4>To mark work as done or pending</h4>
+          <ol class="help-list">
+            <li>Press the <strong>Done</strong> or <strong>Pending</strong> label on the entry. Each press switches it to the other one.</li>
+          </ol>
+          <h4>To delete</h4>
+          <ol class="help-list">
+            <li>Press <strong>Delete</strong> on the entry (the bin button in list view).</li>
+            <li>The entry asks you to confirm. Press <strong>Delete</strong> again, or <strong>Cancel</strong> to keep it.</li>
+          </ol>
+          <p class="help-tip">A deleted entry cannot be brought back, which is why it asks twice.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entry-edit-light.png" width="358" height="458" loading="lazy" alt="An entry card in edit mode with boxes for company name, description, contact person, hours and status, and Cancel and Save buttons.">
+            <img class="shot-dark" src="assets/help/entry-edit-dark.png" width="358" height="458" loading="lazy" alt="An entry card in edit mode with boxes for company name, description, contact person, hours and status, and Cancel and Save buttons.">
+            <figcaption>Editing happens inside the entry.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entry-status-light.png" width="358" height="209" loading="lazy" alt="An entry card whose status label reads Pending, next to its contact and hours.">
+            <img class="shot-dark" src="assets/help/entry-status-dark.png" width="358" height="209" loading="lazy" alt="An entry card whose status label reads Pending, next to its contact and hours.">
+            <figcaption>Press the status label to switch between Pending and Done.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entry-delete-light.png" width="358" height="186" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
+            <img class="shot-dark" src="assets/help/entry-delete-dark.png" width="358" height="186" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
+            <figcaption>Delete asks for confirmation first.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section class="help-step" id="search" aria-labelledby="search-title">
+        <div class="help-body">
+          <span class="help-num">06</span>
+          <h3 id="search-title">Search your entries</h3>
+          <ol class="help-list">
+            <li>Type in the <strong>Search entries</strong> box above the calendar. Results appear as you type, newest first.</li>
+            <li>Search looks at the company, the description and the contact person, across every date. Typing <strong>pending</strong> lists the work still open.</li>
+            <li>The line above the results shows how many entries matched, on how many days, and their total hours.</li>
+            <li>Press a result to jump to its date. The matching entry is outlined so you can spot it.</li>
+            <li>Press the <strong>×</strong> in the box, or the <kbd>Esc</kbd> key, to clear the search.</li>
+          </ol>
+          <p class="help-tip">Use several words to narrow things down. An entry has to contain all of them.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/search-light.png" width="358" height="349" loading="lazy" alt="The search box with the word umbrella typed in, and two matching entries listed beneath with their dates, descriptions, contacts and hours.">
+            <img class="shot-dark" src="assets/help/search-dark.png" width="358" height="349" loading="lazy" alt="The search box with the word umbrella typed in, and two matching entries listed beneath with their dates, descriptions, contacts and hours.">
+            <figcaption>Every entry for one company, whatever the date.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 07 -->
+      <section class="help-step" id="summary" aria-labelledby="summary-title">
+        <div class="help-body">
+          <span class="help-num">07</span>
+          <h3 id="summary-title">Read the monthly summary</h3>
+          <p>The <strong>Monthly summary</strong> covers the month the calendar is showing. Move the calendar to another month and the summary follows.</p>
+          <ul class="help-options">
+            <li><strong>Entries</strong> is how many entries were logged that month.</li>
+            <li><strong>Hours</strong> is the total of the hours you recorded.</li>
+            <li><strong>Pending</strong> is how many entries are still marked pending.</li>
+            <li><strong>Days</strong> is how many different days have at least one entry.</li>
+          </ul>
+          <h4>The chart</h4>
+          <ol class="help-list">
+            <li><strong>By company</strong> ranks the companies for that month, largest first.</li>
+            <li>Switch between <strong>Entries</strong> and <strong>Hours</strong> to choose what the bars measure. The other figure is shown on the right of each row.</li>
+            <li>Press a company to search for all of its entries.</li>
+          </ol>
+          <p class="help-tip">The chart shows the six largest companies and groups the rest as “Other”. <strong>Hours</strong> is greyed out for a month with no hours recorded.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/summary-light.png" width="358" height="702" loading="lazy" alt="The Monthly summary for December 2026: 9 entries, 25 hours, 2 pending and 6 days, above a bar chart of hours by company led by Umbrella Corp with 11.5 hours.">
+            <img class="shot-dark" src="assets/help/summary-dark.png" width="358" height="702" loading="lazy" alt="The Monthly summary for December 2026: 9 entries, 25 hours, 2 pending and 6 days, above a bar chart of hours by company led by Umbrella Corp with 11.5 hours.">
+            <figcaption>December at a glance, with bars measuring hours.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 08 -->
+      <section class="help-step" id="pdf" aria-labelledby="pdf-title">
+        <div class="help-body">
+          <span class="help-num">08</span>
+          <h3 id="pdf-title">Export or share a PDF report</h3>
           <ol class="help-list">
             <li>Select a date on the calendar. The report period is worked out from that date.</li>
             <li>Under <strong>Export PDF</strong>, choose how much to include:
@@ -187,21 +282,21 @@
                 <li><strong>Custom</strong> shows <strong>From</strong> and <strong>To</strong> boxes so you can pick any two dates.</li>
               </ul>
             </li>
-            <li>Check the line under the buttons. It shows the exact dates and how many entries will be in the report.</li>
-            <li>Press <strong>Download PDF</strong>. The file is saved to your downloads folder.</li>
+            <li>Check the line under the buttons. It shows the exact dates, how many entries will be in the report, and their hours.</li>
+            <li>Press <strong>Download PDF</strong> to save the file, or <strong>Share</strong> to send it straight to WhatsApp, email or another app.</li>
           </ol>
           <h4>What the report contains</h4>
           <ul class="help-options">
             <li>Your name and designation.</li>
-            <li>The date or period, and the number of entries.</li>
-            <li>A table of every entry with its company and description. For more than one day the table is grouped under each date, and days with no entries are left out.</li>
+            <li>The date or period, the number of entries, how many are pending, and the total hours.</li>
+            <li>A table of every entry with its company, description, contact, hours and status. For more than one day the table is grouped under each date, and days with no entries are left out.</li>
           </ul>
-          <p class="help-tip">If <strong>Download PDF</strong> is greyed out, there are no entries in the chosen period yet.</p>
+          <p class="help-tip"><strong>Share</strong> only appears on phones and browsers that can share files. If the buttons are greyed out, there are no entries in the chosen period yet.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
-            <img class="shot-light" src="assets/help/export-light.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates and the number of entries above a Download PDF button.">
-            <img class="shot-dark" src="assets/help/export-dark.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates and the number of entries above a Download PDF button.">
+            <img class="shot-light" src="assets/help/export-light.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates, the number of entries and hours, and Download PDF and Share buttons.">
+            <img class="shot-dark" src="assets/help/export-dark.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates, the number of entries and hours, and Download PDF and Share buttons.">
             <figcaption>Week selected: the summary shows what will be exported.</figcaption>
           </figure>
           <figure class="shot">
@@ -210,16 +305,16 @@
             <figcaption>Custom adds From and To dates.</figcaption>
           </figure>
           <figure class="shot shot-paper">
-            <img src="assets/help/report.png" width="1131" height="900" loading="lazy" alt="Top of a weekly PDF report: a dark header reading Weekly Report, then who prepared it, the period and entry count, and a table of entries grouped by date.">
+            <img src="assets/help/report.png" width="1131" height="900" loading="lazy" alt="Top of a weekly PDF report: a dark header reading Weekly Report; who prepared it, the period, entries and hours; then a table of entries grouped by date with contact, hours and status columns.">
             <figcaption>The top of a weekly report.</figcaption>
           </figure>
         </div>
       </section>
 
-      <!-- 06 -->
+      <!-- 09 -->
       <section class="help-step" id="backup" aria-labelledby="backup-title">
         <div class="help-body">
-          <span class="help-num">06</span>
+          <span class="help-num">09</span>
           <h3 id="backup-title">Back up or move your data</h3>
           <p>Your entries are saved only in the browser you are using. To carry on from another computer or phone, or simply to keep a safe copy, export them to a file.</p>
           <h4>On the device that has your data</h4>
@@ -255,10 +350,39 @@
         </div>
       </section>
 
-      <!-- 07 -->
+      <!-- 10 -->
+      <section class="help-step" id="install" aria-labelledby="install-title">
+        <div class="help-body">
+          <span class="help-num">10</span>
+          <h3 id="install-title">Install it and use it offline</h3>
+          <p>Job Tracker can be added to your phone's home screen or your computer like an ordinary app. It then opens in its own window.</p>
+          <h4>Android, and Chrome or Edge on a computer</h4>
+          <ol class="help-list">
+            <li>Scroll to the <strong>Install the app</strong> panel at the bottom of the page. It appears when your browser is able to install the app.</li>
+            <li>Press <strong>Install Job Tracker</strong> and confirm.</li>
+          </ol>
+          <h4>iPhone and iPad</h4>
+          <ol class="help-list">
+            <li>Open Job Tracker in Safari and press the <strong>Share</strong> button.</li>
+            <li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+          </ol>
+          <h4>Working without a connection</h4>
+          <p>Once you have opened Job Tracker online, it keeps a copy of itself on the device. After that you can open it, add entries and export PDFs with no internet connection, installed or not.</p>
+          <p class="help-tip">On an iPhone the home-screen app keeps its own data, separate from Safari. If it opens empty, bring your entries across with Export JSON and Import JSON.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/install-light.png" width="358" height="203" loading="lazy" alt="The Install the app panel with an Install Job Tracker button.">
+            <img class="shot-dark" src="assets/help/install-dark.png" width="358" height="203" loading="lazy" alt="The Install the app panel with an Install Job Tracker button.">
+            <figcaption>Shown at the bottom of the page when the browser can install the app.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 11 -->
       <section class="help-step" id="theme" aria-labelledby="theme-title">
         <div class="help-body">
-          <span class="help-num">07</span>
+          <span class="help-num">11</span>
           <h3 id="theme-title">Switch between light and dark</h3>
           <ol class="help-list">
             <li>Use the sun and moon switch at the top right of the page.</li>
@@ -275,16 +399,17 @@
         </div>
       </section>
 
-      <!-- 08 -->
+      <!-- 12 -->
       <section class="help-step" id="notes" aria-labelledby="notes-title">
         <div class="help-body">
-          <span class="help-num">08</span>
+          <span class="help-num">12</span>
           <h3 id="notes-title">Good to know</h3>
           <ul class="help-options help-notes">
             <li><strong>Your data stays on your device.</strong> There is no account and nothing is uploaded.</li>
             <li><strong>Each browser keeps its own copy.</strong> Chrome and Safari on the same computer do not share entries. Use Export JSON and Import JSON to move between them.</li>
             <li><strong>Clearing browsing data removes your entries</strong>, and a private window forgets them when it closes. Export a JSON backup of anything you want to keep.</li>
             <li><strong>PDF text is limited to Latin characters.</strong> Emoji and non-Latin scripts show correctly in the app but print as “?” in the PDF.</li>
+            <li><strong>Hours are per entry</strong>, from 0 to 24, and can be left empty. Totals count only the entries that have hours.</li>
           </ul>
         </div>
       </section>
@@ -295,5 +420,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

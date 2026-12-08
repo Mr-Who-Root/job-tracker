@@ -10,9 +10,13 @@ It is a static site with no build step and no server: open `index.html`, or host
 
 - **Profile** — your name and designation, shown in the header and printed on every report.
 - **Calendar** — tap a date to see and add entries for that day; days with entries are marked with a dot.
-- **Entries** — company name and description, with save, edit and delete. Add as many per day as you need.
-- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range.
+- **Entries** — company name, description, contact person, hours and a done/pending status, with save, edit and delete. Add as many per day as you need. Company and contact names you have used before are suggested as you type.
+- **Cards or list** — show a day's entries as coloured cards or as a table.
+- **Search** — find entries by company, description, contact or status across every date.
+- **Monthly summary** — entries, hours, pending work and days worked for the month on screen, with a bar chart by company.
+- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range. On devices that support it, the PDF can be shared straight to another app.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
+- **Installable and offline** — a web app manifest and service worker let it be installed to a phone or desktop and used without a connection.
 - **Light and dark mode** — follows the system setting until you use the switch in the top bar.
 - **How to use** — an illustrated guide to every feature, opened from the top bar (`help.html`).
 
@@ -23,7 +27,8 @@ Everything is stored in the browser's `localStorage` on the device you are using
 ## Notes
 
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
-- To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>.
+- To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>. Offline support needs `https` or `localhost`; it is not available when the page is opened straight from a file.
+- When adding a file the app needs offline, list it in `CORE` in `sw.js`.
 
 ## Third-party files
 

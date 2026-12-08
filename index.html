@@ -7,6 +7,10 @@
   <meta name="description" content="Log the companies you worked with each day, then export daily, weekly, monthly or custom PDF reports.">
   <meta name="theme-color" content="#ECEAE1">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Job Tracker">
   <script src="js/theme.js"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/styles.css">
@@ -69,6 +73,21 @@
     </section>
 
     <div class="layout">
+      <!-- Search -->
+      <section class="search" id="search" aria-label="Search entries">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search entries" aria-label="Search entries" aria-controls="searchResults">
+          <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="search-results" id="searchResults" hidden>
+          <p class="search-count" id="searchCount" aria-live="polite"></p>
+          <ol class="search-list" id="searchList"></ol>
+        </div>
+      </section>
+
       <!-- Calendar -->
       <section class="calendar" id="calendar" aria-label="Calendar">
         <div class="cal-top">
@@ -105,6 +124,7 @@
           <div class="day-stat">
             <span class="day-count" id="dayCount">0</span>
             <span class="day-count-label" id="dayCountLabel">entries</span>
+            <span class="day-hours" id="dayHours" hidden></span>
           </div>
         </header>
 
@@ -112,12 +132,31 @@
           <h3 class="entry-form-title">Add an entry</h3>
           <label class="field">
             <span class="field-label">Company name</span>
-            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who did you work with?">
+            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" list="companyList" placeholder="Who did you work with?">
           </label>
           <label class="field">
             <span class="field-label">Description</span>
             <textarea id="descriptionInput" name="description" rows="3" maxlength="2000" placeholder="What was done?"></textarea>
           </label>
+          <div class="entry-extra">
+            <label class="field field-contact">
+              <span class="field-label">Contact person</span>
+              <input id="contactInput" name="contact" type="text" maxlength="80" autocomplete="off" list="contactList" placeholder="Optional">
+            </label>
+            <label class="field field-hours">
+              <span class="field-label">Hours</span>
+              <input id="hoursInput" name="hours" type="number" inputmode="decimal" min="0" max="24" step="0.25" placeholder="0">
+            </label>
+            <fieldset class="field field-status">
+              <legend class="field-label">Status</legend>
+              <div class="segmented segmented-2">
+                <label><input type="radio" name="status" value="done" checked><span>Done</span></label>
+                <label><input type="radio" name="status" value="pending"><span>Pending</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <datalist id="companyList"></datalist>
+          <datalist id="contactList"></datalist>
           <p class="field-error" id="addError" role="alert" hidden></p>
           <div class="form-actions">
             <button class="btn btn-primary" type="submit">
@@ -127,8 +166,38 @@
           </div>
         </form>
 
-        <ol class="entries" id="entries"></ol>
+        <div class="entries-head" id="entriesHead" hidden>
+          <h3 id="entriesTitle">Entries</h3>
+          <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
+            <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
+            <label><input type="radio" name="view" value="list"><span>List</span></label>
+          </div>
+        </div>
+        <div id="entries"></div>
         <p class="empty" id="emptyState" hidden>Nothing logged for this day yet. Add your first entry above.</p>
+      </section>
+
+      <!-- Monthly summary -->
+      <section class="panel summary" aria-labelledby="summaryTitle">
+        <h2 id="summaryTitle">Monthly summary</h2>
+        <p class="panel-sub" id="summaryMonth"></p>
+        <dl class="stats">
+          <div class="stat"><dt>Entries</dt><dd id="statEntries">0</dd></div>
+          <div class="stat"><dt>Hours</dt><dd id="statHours">0</dd></div>
+          <div class="stat"><dt>Pending</dt><dd id="statPending">0</dd></div>
+          <div class="stat"><dt>Days</dt><dd id="statDays">0</dd></div>
+        </dl>
+        <div class="chart" id="summaryChart">
+          <div class="chart-head">
+            <h3 id="chartTitle">By company</h3>
+            <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Measure bars by">
+              <label><input type="radio" name="measure" value="entries" checked><span>Entries</span></label>
+              <label><input type="radio" name="measure" value="hours"><span>Hours</span></label>
+            </div>
+          </div>
+          <ol class="bars" id="summaryBars" aria-labelledby="chartTitle"></ol>
+        </div>
+        <p class="summary-empty" id="summaryEmpty" hidden>No entries in this month yet.</p>
       </section>
 
       <!-- PDF export -->
@@ -155,10 +224,16 @@
           <p class="range-label" id="rangeLabel"></p>
           <p class="range-count" id="rangeCount"></p>
         </div>
-        <button class="btn btn-primary btn-block" id="downloadPdf" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
-          Download PDF
-        </button>
+        <div class="export-actions">
+          <button class="btn btn-primary" id="downloadPdf" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+            Download PDF
+          </button>
+          <button class="btn" id="sharePdf" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6"/></svg>
+            Share
+          </button>
+        </div>
       </section>
 
       <!-- JSON backup -->
@@ -177,6 +252,16 @@
           <input id="importFile" type="file" accept="application/json,.json" hidden>
         </div>
         <p class="backup-stat" id="backupStat"></p>
+      </section>
+
+      <!-- Install -->
+      <section class="panel install" id="installPanel" aria-labelledby="installTitle" hidden>
+        <h2 id="installTitle">Install the app</h2>
+        <p class="panel-sub">Add Job Tracker to your home screen or desktop. It opens in its own window and works without an internet connection.</p>
+        <button class="btn btn-primary btn-block" id="installButton" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+          Install Job Tracker
+        </button>
       </section>
     </div>
   </main>
@@ -200,5 +285,6 @@
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

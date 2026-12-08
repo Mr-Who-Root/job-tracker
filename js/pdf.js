@@ -13,6 +13,7 @@
   var MUTED = [112, 110, 101];
   var LINE = [216, 213, 202];
   var WHITE = [255, 255, 255];
+  var PENDING = [186, 60, 34];
   var PALETTE = [[140, 74, 78], [207, 67, 38], [169, 171, 234], [169, 212, 142], [52, 52, 52]];
 
   var PAGE_W = 210;
@@ -74,6 +75,10 @@
     return out;
   }
 
+  function formatHours(n) {
+    return String(Math.round(n * 100) / 100);
+  }
+
   function fitLine(doc, text, maxWidth) {
     var line = String(text).replace(/\s*\n\s*/g, ' ');
     if (doc.getTextWidth(line) <= maxWidth) return line;
@@ -89,7 +94,8 @@
 
   /**
    * lib:    { jsPDF, autoTable? }
-   * report: { kind, from, to, profile: {name, designation}, days: [{date, entries: [{company, description}]}], generatedAt }
+   * report: { kind, from, to, profile: {name, designation}, generatedAt,
+   *           days: [{date, entries: [{company, description, contact, hours, status}]}] }
    */
   function buildReport(lib, report) {
     var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -103,7 +109,16 @@
     var name = safe(report.profile.name).trim() || 'Unnamed';
     var designation = safe(report.profile.designation).trim();
     var days = report.days.filter(function (d) { return d.entries.length > 0; });
-    var total = days.reduce(function (n, d) { return n + d.entries.length; }, 0);
+    var total = 0;
+    var totalHours = 0;
+    var pendingCount = 0;
+    days.forEach(function (d) {
+      d.entries.forEach(function (entry) {
+        total++;
+        totalHours += Number(entry.hours) || 0;
+        if (entry.status === 'pending') pendingCount++;
+      });
+    });
     var generated = report.generatedAt || new Date();
     var isSingleDay = report.from === report.to;
     var right = PAGE_W - MARGIN;
@@ -140,7 +155,7 @@
     doc.text(generated.getDate() + ' ' + MONTHS[generated.getMonth()].slice(0, 3) + ' ' + generated.getFullYear() + ', ' + hh + ':' + mm, right, 22, { align: 'right' });
 
     // ---- Info block -------------------------------------------------------
-    var cols = [MARGIN, 92, 162];
+    var cols = [MARGIN, 80, 140, 170];
     var label = function (text, x) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
@@ -166,12 +181,15 @@
     sub(designation, cols[0], cols[1] - cols[0] - 6);
 
     label(isSingleDay ? 'DATE' : 'PERIOD', cols[1]);
-    value(period, cols[1], cols[2] - cols[1] - 5, 11.5);
-    sub(isSingleDay ? '' : plural(dayCount(report.from, report.to), 'day'), cols[1], cols[2] - cols[1] - 5);
+    value(period, cols[1], cols[2] - cols[1] - 4, 11.5);
+    sub(isSingleDay ? '' : days.length + ' of ' + plural(dayCount(report.from, report.to), 'day') + ' logged', cols[1], cols[2] - cols[1] - 4);
 
     label('ENTRIES', cols[2]);
-    value(String(total), cols[2], right - cols[2], 13);
-    sub(isSingleDay ? '' : 'on ' + plural(days.length, 'day'), cols[2], right - cols[2]);
+    value(String(total), cols[2], cols[3] - cols[2] - 4, 13);
+    sub(!total ? '' : pendingCount ? pendingCount + ' pending' : 'All done', cols[2], cols[3] - cols[2] - 4);
+
+    label('HOURS', cols[3]);
+    value(totalHours ? formatHours(totalHours) : '\u2014', cols[3], right - cols[3], 13);
 
     doc.setDrawColor.apply(doc, LINE);
     doc.setLineWidth(0.3);
@@ -180,8 +198,10 @@
     // ---- Table ------------------------------------------------------------
     // One table per day so a date heading is never left alone at the foot of a page.
     // The column header bar and page chrome are drawn afterwards, once the page count is known.
-    var COL = [13, 56, PAGE_W - 2 * MARGIN - 13 - 56];
-    var PAD = { top: 3.2, right: 3.5, bottom: 3.2, left: 3.5 };
+    var HEADINGS = ['#', 'Company', 'Description', 'Contact', 'Hours', 'Status'];
+    var COL = [10, 38, 0, 30, 16, 20];
+    COL[2] = PAGE_W - 2 * MARGIN - COL[0] - COL[1] - COL[3] - COL[4] - COL[5];
+    var PAD = { top: 3.2, right: 3, bottom: 3.2, left: 3 };
     var HEAD_H = 9.4;
     var FIRST_TOP = 81;
     var NEXT_TOP = 22;
@@ -195,7 +215,8 @@
       var a = doc.splitTextToSize(safe(entry.company).trim() || '-', COL[1] - PAD.left - PAD.right).length;
       doc.setFont('helvetica', 'normal');
       var b = doc.splitTextToSize(safe(entry.description).trim() || '-', COL[2] - PAD.left - PAD.right).length;
-      return Math.max(a, b) * LINE_H + PAD.top + PAD.bottom;
+      var c = doc.splitTextToSize(safe(entry.contact).trim() || '-', COL[3] - PAD.left - PAD.right).length;
+      return Math.max(a, b, c) * LINE_H + PAD.top + PAD.bottom;
     };
 
     var tableOptions = function (startY, body) {
@@ -211,14 +232,17 @@
         columnStyles: {
           0: { cellWidth: COL[0], textColor: MUTED },
           1: { cellWidth: COL[1], fontStyle: 'bold' },
-          2: { cellWidth: COL[2] }
+          2: { cellWidth: COL[2] },
+          3: { cellWidth: COL[3] },
+          4: { cellWidth: COL[4], halign: 'right' },
+          5: { cellWidth: COL[5] }
         }
       };
     };
 
     var y = FIRST_TOP + HEAD_H;
     if (!days.length) {
-      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: 3, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
+      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: HEADINGS.length, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
     }
     days.forEach(function (day) {
       var body = [];
@@ -227,17 +251,29 @@
           doc.addPage();
           y = NEXT_TOP + HEAD_H;
         }
+        var dayHours = day.entries.reduce(function (n, entry) { return n + (Number(entry.hours) || 0); }, 0);
         body.push([
-          { content: longDate(day.date), colSpan: 2, styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK } },
-          { content: plural(day.entries.length, 'entry', 'entries'), styles: { fillColor: CREAM, fontSize: 8.5, textColor: MUTED, halign: 'right', fontStyle: 'normal' } }
+          { content: longDate(day.date), colSpan: 3, styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK } },
+          {
+            content: plural(day.entries.length, 'entry', 'entries') + (dayHours ? '  \u00B7  ' + formatHours(dayHours) + ' h' : ''),
+            colSpan: 3,
+            styles: { fillColor: CREAM, fontSize: 8.5, textColor: MUTED, halign: 'right', fontStyle: 'normal' }
+          }
         ]);
       }
+      var blank = function () { return { content: '\u2014', styles: { textColor: MUTED } }; };
       day.entries.forEach(function (entry, i) {
         var description = safe(entry.description).trim();
+        var contact = safe(entry.contact).trim();
+        var hours = Number(entry.hours) || 0;
+        var pending = entry.status === 'pending';
         body.push([
           String(i + 1).padStart(2, '0'),
           safe(entry.company).trim() || '\u2014',
-          description ? description : { content: '\u2014', styles: { textColor: MUTED } }
+          description || blank(),
+          contact || blank(),
+          hours ? formatHours(hours) : blank(),
+          { content: pending ? 'Pending' : 'Done', styles: pending ? { textColor: PENDING, fontStyle: 'bold' } : { textColor: MUTED } }
         ]);
       });
       table(tableOptions(y, body));
@@ -270,9 +306,12 @@
       doc.setFontSize(8.5);
       doc.setTextColor.apply(doc, WHITE);
       var baseline = headY + HEAD_H / 2 + 1.05;
-      doc.text('#', MARGIN + PAD.left, baseline);
-      doc.text('Company', MARGIN + COL[0] + PAD.left, baseline);
-      doc.text('Description', MARGIN + COL[0] + COL[1] + PAD.left, baseline);
+      var x = MARGIN;
+      HEADINGS.forEach(function (heading, i) {
+        if (i === 4) doc.text(heading, x + COL[i] - PAD.right, baseline, { align: 'right' });
+        else doc.text(heading, x + PAD.left, baseline);
+        x += COL[i];
+      });
 
       doc.setDrawColor.apply(doc, LINE);
       doc.setLineWidth(0.3);

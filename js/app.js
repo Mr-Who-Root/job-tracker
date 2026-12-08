@@ -3,7 +3,11 @@
   'use strict';
 
   const STORAGE_KEY = 'jobTracker:v1';
-  const LIMITS = { name: 80, designation: 80, company: 120, description: 2000 };
+  const VIEW_KEY = 'jobTracker:view';
+  const LIMITS = { name: 80, designation: 80, company: 120, description: 2000, contact: 80 };
+  const MAX_HOURS = 24;
+  const MAX_HITS = 60;
+  const TOP_COMPANIES = 6;
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -18,7 +22,11 @@
 
   const ICONS = {
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>',
+    user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.900 7 5.5"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -62,6 +70,16 @@
     return text.replace(/\r\n?/g, '\n').trim().slice(0, max);
   }
 
+  // '' or null -> null (not recorded); a number in range -> rounded; anything else -> undefined (invalid).
+  function cleanHours(value) {
+    if (value === '' || value == null) return null;
+    const n = typeof value === 'number' ? value : Number(String(value).trim().replace(',', '.'));
+    if (!Number.isFinite(n) || n < 0 || n > MAX_HOURS) return undefined;
+    return n === 0 ? null : Math.round(n * 100) / 100;
+  }
+
+  const formatHours = (n) => String(Math.round(n * 100) / 100);
+
   const emptyState = () => ({ profile: { name: '', designation: '' }, entries: {} });
 
   // Accepts anything (saved state or an imported file) and returns clean data, or null.
@@ -90,7 +108,16 @@
           seen.add(id);
           const createdAt = Number.isFinite(item.createdAt) ? item.createdAt : Date.now();
           const updatedAt = Number.isFinite(item.updatedAt) ? item.updatedAt : createdAt;
-          list.push({ id: id, company: company || 'Untitled', description: description, createdAt: createdAt, updatedAt: updatedAt });
+          list.push({
+            id: id,
+            company: company || 'Untitled',
+            description: description,
+            contact: cleanText(item.contact, LIMITS.contact).replace(/\n/g, ' '),
+            hours: cleanHours(item.hours) || null,
+            status: item.status === 'pending' ? 'pending' : 'done',
+            createdAt: createdAt,
+            updatedAt: updatedAt
+          });
         });
         if (list.length) out.entries[key] = list;
       });
@@ -131,6 +158,14 @@
 
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
+  function loadView() {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
+    } catch (err) {
+      return 'cards';
+    }
+  }
+
   let state = loadState();
   const now = new Date();
   const ui = {
@@ -140,8 +175,11 @@
     editingId: null,
     confirmDeleteId: null,
     newId: null,
+    highlightId: null,
     editingProfile: false,
-    exportMode: 'day'
+    exportMode: 'day',
+    measure: 'entries',
+    view: loadView()
   };
   let pendingImport = null;
 
@@ -269,6 +307,7 @@
       cells.push(button);
     }
     $('calGrid').replaceChildren.apply($('calGrid'), cells);
+    renderSummary();
   }
 
   function shiftMonth(delta) {
@@ -286,6 +325,7 @@
     ui.editingId = null;
     ui.confirmDeleteId = null;
     ui.newId = null;
+    ui.highlightId = null;
     showError($('addError'), '');
     renderCalendar();
     renderDay();
@@ -308,12 +348,76 @@
 
   // ---- Selected day -------------------------------------------------------
 
+  function tag(icon, text) {
+    const node = el('span', { class: 'tag', html: icon });
+    node.appendChild(el('span', { text: text }));
+    return node;
+  }
+
+  function statusButton(entry) {
+    const pending = entry.status === 'pending';
+    const button = el('button', {
+      type: 'button',
+      class: 'tag tag-status' + (pending ? ' is-pending' : ''),
+      'data-action': 'toggle-status',
+      'aria-label': 'Status: ' + (pending ? 'pending' : 'done') + '. Mark ' + entry.company + ' as ' + (pending ? 'done' : 'pending'),
+      html: pending ? ICONS.circle : ICONS.check
+    });
+    button.appendChild(el('span', { text: pending ? 'Pending' : 'Done' }));
+    return button;
+  }
+
+  const entryFlags = (entry) => (entry.id === ui.newId ? ' is-new' : '') + (entry.id === ui.highlightId ? ' is-found' : '');
+
+  // The edit form, shared by the card and the list view.
+  function entryForm(entry) {
+    const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off', list: 'companyList' });
+    company.value = entry.company;
+    const description = el('textarea', { name: 'description', rows: '3', maxlength: LIMITS.description });
+    description.value = entry.description;
+    const contact = el('input', { type: 'text', name: 'contact', maxlength: LIMITS.contact, autocomplete: 'off', list: 'contactList', placeholder: 'Optional' });
+    contact.value = entry.contact;
+    const hours = el('input', { type: 'number', name: 'hours', inputmode: 'decimal', min: '0', max: String(MAX_HOURS), step: '0.25', placeholder: '0' });
+    hours.value = entry.hours == null ? '' : String(entry.hours);
+    const radio = (value, label) => {
+      const input = el('input', { type: 'radio', name: 'status', value: value });
+      input.checked = entry.status === value;
+      return el('label', {}, [input, el('span', { text: label })]);
+    };
+
+    return el('form', { class: 'entry-edit', novalidate: '' }, [
+      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), company]),
+      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
+      el('div', { class: 'entry-extra' }, [
+        el('label', { class: 'field field-contact' }, [el('span', { class: 'field-label', text: 'Contact person' }), contact]),
+        el('label', { class: 'field field-hours' }, [el('span', { class: 'field-label', text: 'Hours' }), hours]),
+        el('fieldset', { class: 'field field-status' }, [
+          el('legend', { class: 'field-label', text: 'Status' }),
+          el('div', { class: 'segmented segmented-2' }, [radio('done', 'Done'), radio('pending', 'Pending')])
+        ])
+      ]),
+      el('p', { class: 'field-error', role: 'alert', hidden: '' }),
+      el('div', { class: 'entry-actions' }, [
+        chip('Cancel', { 'data-action': 'cancel-edit' }),
+        chip('Save', { type: 'submit', class: 'chip chip-solid' })
+      ])
+    ]);
+  }
+
+  // ---- Card view
   function entryCard(entry, index) {
+    if (entry.id === ui.editingId) return el('li', { class: 'entry', 'data-id': entry.id }, [entryForm(entry)]);
+
     const head = el('div', { class: 'entry-head' }, [
       el('h3', { class: 'entry-company', text: entry.company }),
       el('span', { class: 'entry-index', text: pad(index + 1), 'aria-hidden': 'true' })
     ]);
     const description = entry.description ? el('p', { class: 'entry-desc', text: entry.description }) : null;
+    const meta = el('div', { class: 'entry-meta' }, [
+      statusButton(entry),
+      entry.contact ? tag(ICONS.user, entry.contact) : null,
+      entry.hours != null ? tag(ICONS.clock, formatHours(entry.hours) + ' h') : null
+    ]);
 
     let actions;
     if (ui.confirmDeleteId === entry.id) {
@@ -328,26 +432,52 @@
         chip('Delete', { 'data-action': 'delete', 'aria-label': 'Delete ' + entry.company }, ICONS.trash)
       ]);
     }
-
-    return el('li', { class: 'entry' + (entry.id === ui.newId ? ' is-new' : ''), 'data-id': entry.id }, [head, description, actions]);
+    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, description, meta, actions]);
   }
 
-  function entryEditor(entry) {
-    const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off' });
-    company.value = entry.company;
-    const description = el('textarea', { name: 'description', rows: '3', maxlength: LIMITS.description });
-    description.value = entry.description;
+  // ---- List (table) view
+  const TABLE_COLUMNS = ['#', 'Company', 'Description', 'Contact', 'Hours', 'Status'];
 
-    const form = el('form', { class: 'entry-edit', novalidate: '' }, [
-      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), company]),
-      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
-      el('p', { class: 'field-error', role: 'alert', hidden: '' }),
-      el('div', { class: 'entry-actions' }, [
-        chip('Cancel', { 'data-action': 'cancel-edit' }),
-        chip('Save', { type: 'submit', class: 'chip chip-solid' })
-      ])
+  function entryRow(entry, index) {
+    if (entry.id === ui.editingId) {
+      return el('tr', { class: 'entry-row is-editing', 'data-id': entry.id }, [
+        el('td', { colspan: String(TABLE_COLUMNS.length + 1) }, [entryForm(entry)])
+      ]);
+    }
+    const dash = () => el('span', { class: 'cell-empty', text: '—' });
+    const iconButton = (action, label, icon) =>
+      el('button', { type: 'button', class: 'icon-btn', 'data-action': action, 'aria-label': label + ' ' + entry.company, html: icon });
+
+    let actions;
+    if (ui.confirmDeleteId === entry.id) {
+      actions = [
+        chip('Cancel', { 'data-action': 'cancel-delete', 'aria-label': 'Keep ' + entry.company }),
+        chip('Delete', { 'data-action': 'confirm-delete', class: 'chip chip-solid', 'aria-label': 'Delete ' + entry.company + ' for good' })
+      ];
+    } else {
+      actions = [iconButton('edit', 'Edit', ICONS.edit), iconButton('delete', 'Delete', ICONS.trash)];
+    }
+
+    return el('tr', { class: 'entry-row' + entryFlags(entry), 'data-id': entry.id }, [
+      el('td', { class: 'cell-index', text: pad(index + 1) }),
+      el('th', { class: 'cell-company', scope: 'row', text: entry.company }),
+      el('td', { class: 'cell-desc' }, [entry.description ? document.createTextNode(entry.description) : dash()]),
+      el('td', { class: 'cell-contact' }, [entry.contact ? document.createTextNode(entry.contact) : dash()]),
+      el('td', { class: 'cell-hours' }, [entry.hours != null ? document.createTextNode(formatHours(entry.hours)) : dash()]),
+      el('td', { class: 'cell-status' }, [statusButton(entry)]),
+      el('td', { class: 'cell-actions' }, [el('div', { class: 'row-actions' }, actions)])
     ]);
-    return el('li', { class: 'entry', 'data-id': entry.id }, [form]);
+  }
+
+  function entryTable(list) {
+    const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', text: title }));
+    headCells.push(el('th', { scope: 'col' }, [el('span', { class: 'visually-hidden', text: 'Actions' })]));
+    const table = el('table', { class: 'entry-table' }, [
+      el('thead', {}, [el('tr', {}, headCells)]),
+      el('tbody', {}, list.map(entryRow))
+    ]);
+    // Focusable so a keyboard can scroll it sideways on a narrow screen.
+    return el('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Entries for this day, as a table' }, [table]);
   }
 
   function renderDay() {
@@ -357,12 +487,18 @@
     $('dayMonth').replaceChildren(document.createTextNode(MONTHS[d.getMonth()] + ' '), el('small', { text: String(d.getFullYear()) }));
 
     const list = state.entries[ui.selected] || [];
+    const hours = list.reduce((sum, entry) => sum + (entry.hours || 0), 0);
     $('dayCount').textContent = list.length;
     $('dayCountLabel').textContent = list.length === 1 ? 'entry' : 'entries';
+    $('dayHours').textContent = formatHours(hours) + ' h logged';
+    $('dayHours').hidden = !hours;
     $('emptyState').hidden = list.length > 0;
+    $('entriesHead').hidden = !list.length;
+    document.querySelector('input[name="view"][value="' + ui.view + '"]').checked = true;
 
-    const nodes = list.map((entry, i) => (entry.id === ui.editingId ? entryEditor(entry) : entryCard(entry, i)));
-    $('entries').replaceChildren.apply($('entries'), nodes);
+    if (!list.length) $('entries').replaceChildren();
+    else if (ui.view === 'list') $('entries').replaceChildren(entryTable(list));
+    else $('entries').replaceChildren(el('ol', { class: 'entries' }, list.map(entryCard)));
   }
 
   function focusEntry(id, selector) {
@@ -377,22 +513,44 @@
     renderDay();
     renderExport();
     renderBackup();
+    renderSearch();
+    renderSuggestions();
+  }
+
+  // Reads and checks an add or edit form. Returns the entry fields, or null after showing why not.
+  function readEntryForm(form, errorNode) {
+    const fields = form.elements;
+    const company = cleanText(fields.company.value, LIMITS.company).replace(/\n/g, ' ');
+    if (!company) {
+      showError(errorNode, 'Enter a company name to save this entry.');
+      fields.company.focus();
+      return null;
+    }
+    const hours = fields.hours.validity && fields.hours.validity.badInput ? undefined : cleanHours(fields.hours.value);
+    if (hours === undefined) {
+      showError(errorNode, 'Hours must be a number from 0 to ' + MAX_HOURS + '.');
+      fields.hours.focus();
+      return null;
+    }
+    showError(errorNode, '');
+    return {
+      company: company,
+      description: cleanText(fields.description.value, LIMITS.description),
+      contact: cleanText(fields.contact.value, LIMITS.contact).replace(/\n/g, ' '),
+      hours: hours,
+      status: fields.status.value === 'pending' ? 'pending' : 'done'
+    };
   }
 
   function addEntry(event) {
     event.preventDefault();
-    const company = cleanText($('companyInput').value, LIMITS.company);
-    const description = cleanText($('descriptionInput').value, LIMITS.description);
-    if (!company) {
-      showError($('addError'), 'Enter a company name to save this entry.');
-      $('companyInput').focus();
-      return;
-    }
-    showError($('addError'), '');
+    const fields = readEntryForm($('addForm'), $('addError'));
+    if (!fields) return;
     const stamp = Date.now();
-    const entry = { id: uid(), company: company, description: description, createdAt: stamp, updatedAt: stamp };
+    const entry = Object.assign({ id: uid() }, fields, { createdAt: stamp, updatedAt: stamp });
     (state.entries[ui.selected] = state.entries[ui.selected] || []).push(entry);
     ui.newId = entry.id;
+    ui.highlightId = null;
     ui.confirmDeleteId = null;
     entriesChanged();
     $('addForm').reset();
@@ -403,11 +561,20 @@
   function onEntriesClick(event) {
     const button = event.target.closest('[data-action]');
     if (!button) return;
-    const id = button.closest('.entry').getAttribute('data-id');
+    const id = button.closest('[data-id]').getAttribute('data-id');
     const action = button.getAttribute('data-action');
     ui.newId = null;
+    ui.highlightId = null;
 
-    if (action === 'edit') {
+    if (action === 'toggle-status') {
+      const entry = (state.entries[ui.selected] || []).find((item) => item.id === id);
+      if (!entry) return;
+      entry.status = entry.status === 'pending' ? 'done' : 'pending';
+      entry.updatedAt = Date.now();
+      entriesChanged();
+      focusEntry(id, '[data-action="toggle-status"]');
+      toast(entry.status === 'pending' ? 'Marked as pending' : 'Marked as done');
+    } else if (action === 'edit') {
       ui.editingId = id;
       ui.confirmDeleteId = null;
       renderDay();
@@ -438,18 +605,12 @@
   function onEntriesSubmit(event) {
     event.preventDefault();
     const form = event.target;
-    const id = form.closest('.entry').getAttribute('data-id');
+    const id = form.closest('[data-id]').getAttribute('data-id');
     const entry = (state.entries[ui.selected] || []).find((item) => item.id === id);
     if (!entry) return;
-    const company = cleanText(form.elements.company.value, LIMITS.company);
-    if (!company) {
-      showError(form.querySelector('.field-error'), 'Company name cannot be empty.');
-      form.elements.company.focus();
-      return;
-    }
-    entry.company = company;
-    entry.description = cleanText(form.elements.description.value, LIMITS.description);
-    entry.updatedAt = Date.now();
+    const fields = readEntryForm(form, form.querySelector('.field-error'));
+    if (!fields) return;
+    Object.assign(entry, fields, { updatedAt: Date.now() });
     ui.editingId = null;
     entriesChanged();
     focusEntry(id, '[data-action="edit"]');
@@ -502,29 +663,34 @@
       $('rangeLabel').textContent = 'Pick a start and an end date';
       $('rangeCount').textContent = '';
       button.disabled = true;
+      $('sharePdf').disabled = true;
       return;
     }
     const days = collectDays(range.from, range.to);
     const total = days.reduce((n, day) => n + day.entries.length, 0);
+    const hours = days.reduce((n, day) => n + day.entries.reduce((sum, entry) => sum + (entry.hours || 0), 0), 0);
     const prefix = range.kind === 'week' ? 'Week of ' : '';
     $('rangeLabel').textContent = prefix + pdf.periodLabel(range.kind, range.from, range.to);
     if (!total) $('rangeCount').textContent = 'No entries in this range yet';
     else if (range.from === range.to) $('rangeCount').textContent = plural(total, 'entry', 'entries');
     else $('rangeCount').textContent = plural(total, 'entry', 'entries') + ' on ' + plural(days.length, 'day', 'days');
+    if (total && hours) $('rangeCount').textContent += ' · ' + formatHours(hours) + ' h';
     button.disabled = !total;
+    $('sharePdf').disabled = !total;
   }
 
-  function downloadPdf() {
+  // Builds the report for the chosen range, or explains why it cannot and returns null.
+  function makeReport() {
     const range = getRange();
-    if (!range) return;
+    if (!range) return null;
     if (!state.profile.name) {
       openProfileEditor();
       toast('Add your name first — it goes on the report.', true);
-      return;
+      return null;
     }
     if (!window.jspdf || !pdf) {
       toast('The PDF library did not load. Reload the page and try again.', true);
-      return;
+      return null;
     }
     const report = {
       kind: range.kind,
@@ -536,12 +702,210 @@
     };
     try {
       const doc = pdf.buildReport({ jsPDF: window.jspdf.jsPDF, autoTable: window.autoTable }, report);
-      doc.save(pdf.fileName(report));
-      toast('PDF downloaded');
+      return { doc: doc, name: pdf.fileName(report), label: pdf.periodLabel(report.kind, report.from, report.to) };
     } catch (err) {
       console.error(err);
       toast('Could not create the PDF.', true);
+      return null;
     }
+  }
+
+  function downloadPdf() {
+    const made = makeReport();
+    if (!made) return;
+    made.doc.save(made.name);
+    toast('PDF downloaded');
+  }
+
+  // Sharing files only exists on some browsers (mostly phones); the button stays hidden elsewhere.
+  function canShareFiles() {
+    try {
+      return Boolean(navigator.canShare && navigator.canShare({ files: [new File([''], 'report.pdf', { type: 'application/pdf' })] }));
+    } catch (err) {
+      return false;
+    }
+  }
+
+  async function sharePdf() {
+    const made = makeReport();
+    if (!made) return;
+    const file = new File([made.doc.output('blob')], made.name, { type: 'application/pdf' });
+    try {
+      await navigator.share({ files: [file], title: 'Job Tracker report', text: 'Job Tracker report — ' + made.label });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return; // closed the share sheet
+      console.error(err);
+      toast('Sharing did not work here. Use Download PDF instead.', true);
+    }
+  }
+
+  // ---- Search -------------------------------------------------------------
+
+  function findEntries(query) {
+    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = [];
+    if (!terms.length) return hits;
+    Object.keys(state.entries).sort().reverse().forEach((key) => {
+      state.entries[key].forEach((entry) => {
+        const text = [entry.company, entry.description, entry.contact, entry.status].join('\n').toLowerCase();
+        if (terms.every((term) => text.includes(term))) hits.push({ key: key, entry: entry });
+      });
+    });
+    return hits;
+  }
+
+  function renderSearch() {
+    const query = $('searchInput').value.trim();
+    $('searchClear').hidden = !query;
+    $('searchResults').hidden = !query;
+    if (!query) {
+      $('searchList').replaceChildren();
+      return;
+    }
+
+    const hits = findEntries(query);
+    if (!hits.length) {
+      $('searchCount').textContent = 'No entries match “' + query + '”.';
+    } else {
+      const days = new Set(hits.map((hit) => hit.key)).size;
+      const hours = hits.reduce((sum, hit) => sum + (hit.entry.hours || 0), 0);
+      $('searchCount').textContent =
+        plural(hits.length, 'entry', 'entries') + ' on ' + plural(days, 'day', 'days') +
+        (hours ? ' · ' + formatHours(hours) + ' h' : '') +
+        (hits.length > MAX_HITS ? ' · showing the newest ' + MAX_HITS : '');
+    }
+
+    const nodes = hits.slice(0, MAX_HITS).map((hit) => {
+      const entry = hit.entry;
+      const d = parseKey(hit.key);
+      const date = WEEKDAYS[d.getDay()].slice(0, 3) + ', ' + pdf.shortDate(hit.key);
+      const meta = [entry.contact, entry.hours != null ? formatHours(entry.hours) + ' h' : '', entry.status === 'pending' ? 'Pending' : '']
+        .filter(Boolean).join(' · ');
+      const button = el('button', { type: 'button', class: 'search-hit', 'data-key': hit.key, 'data-id': entry.id }, [
+        el('span', { class: 'hit-date', text: date }),
+        el('span', { class: 'hit-company', text: entry.company }),
+        entry.description ? el('span', { class: 'hit-desc', text: entry.description }) : null,
+        meta ? el('span', { class: 'hit-meta', text: meta }) : null
+      ]);
+      return el('li', {}, [button]);
+    });
+    $('searchList').replaceChildren.apply($('searchList'), nodes);
+  }
+
+  function openHit(key, id) {
+    selectDate(key);
+    ui.highlightId = id;
+    renderDay();
+    const card = $('entries').querySelector('[data-id="' + CSS.escape(id) + '"]');
+    if (!card) return;
+    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    card.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    const edit = card.querySelector('[data-action="edit"]');
+    if (edit) edit.focus({ preventScroll: true });
+  }
+
+  function searchFor(text) {
+    $('searchInput').value = text;
+    renderSearch();
+    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('search').scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  }
+
+  // ---- Suggestions --------------------------------------------------------
+
+  // Offers company and contact names already used, as the browser's own suggestion list.
+  function renderSuggestions() {
+    const collect = (field) => {
+      const seen = new Map();
+      Object.keys(state.entries).sort().forEach((key) => {
+        state.entries[key].forEach((entry) => {
+          if (entry[field]) seen.set(entry[field].toLowerCase(), entry[field]);
+        });
+      });
+      return Array.from(seen.values()).sort((a, b) => a.localeCompare(b)).slice(0, 300);
+    };
+    const fill = (id, values) => {
+      $(id).replaceChildren.apply($(id), values.map((value) => el('option', { value: value })));
+    };
+    fill('companyList', collect('company'));
+    fill('contactList', collect('contact'));
+  }
+
+  // ---- Monthly summary ----------------------------------------------------
+
+  function renderSummary() {
+    const prefix = ui.viewYear + '-' + pad(ui.viewMonth + 1) + '-';
+    const companies = new Map();
+    let entries = 0;
+    let hours = 0;
+    let pending = 0;
+    let days = 0;
+    Object.keys(state.entries).forEach((key) => {
+      if (!key.startsWith(prefix) || !state.entries[key].length) return;
+      days++;
+      state.entries[key].forEach((entry) => {
+        entries++;
+        hours += entry.hours || 0;
+        if (entry.status === 'pending') pending++;
+        const id = entry.company.toLowerCase();
+        const row = companies.get(id) || { name: entry.company, entries: 0, hours: 0 };
+        row.entries++;
+        row.hours += entry.hours || 0;
+        companies.set(id, row);
+      });
+    });
+
+    $('summaryMonth').textContent = MONTHS[ui.viewMonth] + ' ' + ui.viewYear;
+    $('statEntries').textContent = entries;
+    $('statHours').textContent = hours ? formatHours(hours) : '—';
+    $('statPending').textContent = pending;
+    $('statDays').textContent = days;
+    $('summaryChart').hidden = !entries;
+    $('summaryEmpty').hidden = entries > 0;
+
+    // Hours can only be charted when some were recorded this month.
+    const measure = hours ? ui.measure : 'entries';
+    document.querySelector('input[name="measure"][value="hours"]').disabled = !hours;
+    document.querySelector('input[name="measure"][value="' + measure + '"]').checked = true;
+
+    const rows = Array.from(companies.values())
+      .sort((a, b) => b[measure] - a[measure] || b.hours - a.hours || b.entries - a.entries || a.name.localeCompare(b.name));
+    const shown = rows.slice(0, TOP_COMPANIES);
+    const rest = rows.slice(TOP_COMPANIES);
+    if (rest.length) {
+      shown.push({
+        name: 'Other (' + plural(rest.length, 'company', 'companies') + ')',
+        entries: rest.reduce((n, row) => n + row.entries, 0),
+        hours: rest.reduce((n, row) => n + row.hours, 0),
+        other: true
+      });
+    }
+    const max = shown.reduce((n, row) => Math.max(n, row[measure]), 0) || 1;
+
+    const nodes = shown.map((row) => {
+      const entriesText = plural(row.entries, 'entry', 'entries');
+      const hoursText = row.hours ? formatHours(row.hours) + ' h' : '';
+      const fill = el('span', { class: 'bar-fill' });
+      fill.style.setProperty('--v', (row[measure] / max).toFixed(4));
+      const parts = [
+        el('span', { class: 'bar-top' }, [
+          el('span', { class: 'bar-label', text: row.name }),
+          el('span', { class: 'bar-other', text: measure === 'hours' ? entriesText : hoursText })
+        ]),
+        el('span', { class: 'bar-track' }, [
+          fill,
+          el('span', { class: 'bar-value', text: measure === 'hours' ? (hoursText || '0 h') : String(row.entries) })
+        ])
+      ];
+      if (row.other) return el('li', {}, [el('div', { class: 'bar-row' }, parts)]);
+      return el('li', {}, [el('button', {
+        type: 'button',
+        class: 'bar-row',
+        'data-company': row.name,
+        'aria-label': row.name + ': ' + entriesText + (hoursText ? ', ' + formatHours(row.hours) + ' hours' : '') + '. Search for these entries.'
+      }, parts)]);
+    });
+    $('summaryBars').replaceChildren.apply($('summaryBars'), nodes);
   }
 
   // ---- JSON backup --------------------------------------------------------
@@ -650,6 +1014,7 @@
     ui.editingId = null;
     ui.confirmDeleteId = null;
     ui.newId = null;
+    ui.highlightId = null;
     ui.editingProfile = false;
     if (!save()) return;
     renderAll();
@@ -670,6 +1035,8 @@
     renderDay();
     renderExport();
     renderBackup();
+    renderSearch();
+    renderSuggestions();
   }
 
   $('editProfile').addEventListener('click', openProfileEditor);
@@ -739,6 +1106,46 @@
   $('customFrom').addEventListener('input', renderExport);
   $('customTo').addEventListener('input', renderExport);
   $('downloadPdf').addEventListener('click', downloadPdf);
+  $('sharePdf').hidden = !canShareFiles();
+  $('sharePdf').addEventListener('click', sharePdf);
+
+  $('searchInput').addEventListener('input', renderSearch);
+  $('searchInput').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && $('searchInput').value) {
+      event.preventDefault();
+      $('searchInput').value = '';
+      renderSearch();
+    }
+  });
+  $('searchClear').addEventListener('click', () => {
+    $('searchInput').value = '';
+    renderSearch();
+    $('searchInput').focus();
+  });
+  $('searchList').addEventListener('click', (event) => {
+    const hit = event.target.closest('.search-hit');
+    if (hit) openHit(hit.getAttribute('data-key'), hit.getAttribute('data-id'));
+  });
+
+  document.querySelectorAll('input[name="view"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      ui.view = radio.value === 'list' ? 'list' : 'cards';
+      try { localStorage.setItem(VIEW_KEY, ui.view); } catch (err) { /* applies for this visit */ }
+      ui.newId = null;
+      renderDay();
+    });
+  });
+
+  document.querySelectorAll('input[name="measure"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      ui.measure = radio.value;
+      renderSummary();
+    });
+  });
+  $('summaryBars').addEventListener('click', (event) => {
+    const row = event.target.closest('button.bar-row');
+    if (row) searchFor(row.getAttribute('data-company'));
+  });
 
   $('exportJson').addEventListener('click', exportJson);
   $('importJson').addEventListener('click', () => $('importFile').click());
