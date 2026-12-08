@@ -95,7 +95,8 @@
   /**
    * lib:    { jsPDF, autoTable? }
    * report: { kind, from, to, profile: {name, designation}, generatedAt,
-   *           days: [{date, entries: [{company, description, contact, hours, status}]}] }
+   *           days: [{date, entries: [{company, description, contact, hours, status}]}],
+   *           fields?: {description, contact, hours, status} — set one to false to leave that column out }
    */
   function buildReport(lib, report) {
     var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -121,6 +122,15 @@
     });
     var generated = report.generatedAt || new Date();
     var isSingleDay = report.from === report.to;
+
+    // Optional columns. The company is always shown; anything not switched off is included.
+    var chosen = report.fields || {};
+    var show = {
+      description: chosen.description !== false,
+      contact: chosen.contact !== false,
+      hours: chosen.hours !== false,
+      status: chosen.status !== false
+    };
     var right = PAGE_W - MARGIN;
 
     doc.setProperties({ title: 'Job Tracker – ' + title + ' – ' + period, subject: title, author: name, creator: 'Job Tracker' });
@@ -186,10 +196,12 @@
 
     label('ENTRIES', cols[2]);
     value(String(total), cols[2], cols[3] - cols[2] - 4, 13);
-    sub(!total ? '' : pendingCount ? pendingCount + ' pending' : 'All done', cols[2], cols[3] - cols[2] - 4);
+    if (show.status) sub(!total ? '' : pendingCount ? pendingCount + ' pending' : 'All done', cols[2], cols[3] - cols[2] - 4);
 
-    label('HOURS', cols[3]);
-    value(totalHours ? formatHours(totalHours) : '\u2014', cols[3], right - cols[3], 13);
+    if (show.hours) {
+      label('HOURS', cols[3]);
+      value(totalHours ? formatHours(totalHours) : '\u2014', cols[3], right - cols[3], 13);
+    }
 
     doc.setDrawColor.apply(doc, LINE);
     doc.setLineWidth(0.3);
@@ -198,9 +210,16 @@
     // ---- Table ------------------------------------------------------------
     // One table per day so a date heading is never left alone at the foot of a page.
     // The column header bar and page chrome are drawn afterwards, once the page count is known.
-    var HEADINGS = ['#', 'Company', 'Description', 'Contact', 'Hours', 'Status'];
-    var COL = [10, 38, 0, 30, 16, 20];
-    COL[2] = PAGE_W - 2 * MARGIN - COL[0] - COL[1] - COL[3] - COL[4] - COL[5];
+    var COLUMNS = [{ key: 'index', title: '#', width: 10 }, { key: 'company', title: 'Company', width: 38 }];
+    if (show.description) COLUMNS.push({ key: 'description', title: 'Description', width: 0 });
+    if (show.contact) COLUMNS.push({ key: 'contact', title: 'Contact', width: 30 });
+    if (show.hours) COLUMNS.push({ key: 'hours', title: 'Hours', width: 16 });
+    if (show.status) COLUMNS.push({ key: 'status', title: 'Status', width: 20 });
+    // The description takes whatever width is left; without it the company column does.
+    var flexible = COLUMNS[show.description ? 2 : 1];
+    flexible.width = 0;
+    flexible.width = PAGE_W - 2 * MARGIN - COLUMNS.reduce(function (sum, column) { return sum + column.width; }, 0);
+
     var PAD = { top: 3.2, right: 3, bottom: 3.2, left: 3 };
     var HEAD_H = 9.4;
     var FIRST_TOP = 81;
@@ -209,15 +228,26 @@
     var LINE_H = (10 * 1.15) / (72 / 25.4);
     var GROUP_H = (9.5 * 1.15) / (72 / 25.4) + PAD.top + PAD.bottom;
 
+    // Height of an entry's row: the tallest of its wrapping text columns.
     var rowHeight = function (entry) {
+      var lines = 1;
       doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      var a = doc.splitTextToSize(safe(entry.company).trim() || '-', COL[1] - PAD.left - PAD.right).length;
-      doc.setFont('helvetica', 'normal');
-      var b = doc.splitTextToSize(safe(entry.description).trim() || '-', COL[2] - PAD.left - PAD.right).length;
-      var c = doc.splitTextToSize(safe(entry.contact).trim() || '-', COL[3] - PAD.left - PAD.right).length;
-      return Math.max(a, b, c) * LINE_H + PAD.top + PAD.bottom;
+      COLUMNS.forEach(function (column) {
+        if (column.key !== 'company' && column.key !== 'description' && column.key !== 'contact') return;
+        doc.setFont('helvetica', column.key === 'company' ? 'bold' : 'normal');
+        var text = safe(entry[column.key]).trim() || '-';
+        lines = Math.max(lines, doc.splitTextToSize(text, column.width - PAD.left - PAD.right).length);
+      });
+      return lines * LINE_H + PAD.top + PAD.bottom;
     };
+
+    var columnStyles = {};
+    COLUMNS.forEach(function (column, i) {
+      columnStyles[i] = { cellWidth: column.width };
+      if (column.key === 'index') columnStyles[i].textColor = MUTED;
+      if (column.key === 'company') columnStyles[i].fontStyle = 'bold';
+      if (column.key === 'hours') columnStyles[i].halign = 'right';
+    });
 
     var tableOptions = function (startY, body) {
       return {
@@ -229,20 +259,34 @@
         rowPageBreak: 'avoid',
         styles: { font: 'helvetica', fontSize: 10, textColor: INK, cellPadding: PAD, overflow: 'linebreak', valign: 'top', lineColor: LINE },
         bodyStyles: { lineWidth: { bottom: 0.2 } },
-        columnStyles: {
-          0: { cellWidth: COL[0], textColor: MUTED },
-          1: { cellWidth: COL[1], fontStyle: 'bold' },
-          2: { cellWidth: COL[2] },
-          3: { cellWidth: COL[3] },
-          4: { cellWidth: COL[4], halign: 'right' },
-          5: { cellWidth: COL[5] }
+        columnStyles: columnStyles,
+        // The entry count sits at the right-hand end of each date heading.
+        didDrawCell: function (data) {
+          var note = data.cell.raw && data.cell.raw.groupNote;
+          if (!note) return;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor.apply(doc, MUTED);
+          doc.text(note, data.cell.x + data.cell.width - PAD.right, data.cell.y + data.cell.height / 2, { align: 'right', baseline: 'middle' });
         }
       };
     };
 
+    var blank = function () { return { content: '\u2014', styles: { textColor: MUTED } }; };
+    var cellFor = function (key, entry, index) {
+      if (key === 'index') return String(index + 1).padStart(2, '0');
+      if (key === 'company') return safe(entry.company).trim() || '\u2014';
+      if (key === 'hours') return Number(entry.hours) ? formatHours(Number(entry.hours)) : blank();
+      if (key === 'status') {
+        var pending = entry.status === 'pending';
+        return { content: pending ? 'Pending' : 'Done', styles: pending ? { textColor: PENDING, fontStyle: 'bold' } : { textColor: MUTED } };
+      }
+      return safe(entry[key]).trim() || blank();
+    };
+
     var y = FIRST_TOP + HEAD_H;
     if (!days.length) {
-      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: HEADINGS.length, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
+      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: COLUMNS.length, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
     }
     days.forEach(function (day) {
       var body = [];
@@ -252,29 +296,15 @@
           y = NEXT_TOP + HEAD_H;
         }
         var dayHours = day.entries.reduce(function (n, entry) { return n + (Number(entry.hours) || 0); }, 0);
-        body.push([
-          { content: longDate(day.date), colSpan: 3, styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK } },
-          {
-            content: plural(day.entries.length, 'entry', 'entries') + (dayHours ? '  \u00B7  ' + formatHours(dayHours) + ' h' : ''),
-            colSpan: 3,
-            styles: { fillColor: CREAM, fontSize: 8.5, textColor: MUTED, halign: 'right', fontStyle: 'normal' }
-          }
-        ]);
+        body.push([{
+          content: longDate(day.date),
+          colSpan: COLUMNS.length,
+          groupNote: plural(day.entries.length, 'entry', 'entries') + (show.hours && dayHours ? '  \u00B7  ' + formatHours(dayHours) + ' h' : ''),
+          styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK }
+        }]);
       }
-      var blank = function () { return { content: '\u2014', styles: { textColor: MUTED } }; };
       day.entries.forEach(function (entry, i) {
-        var description = safe(entry.description).trim();
-        var contact = safe(entry.contact).trim();
-        var hours = Number(entry.hours) || 0;
-        var pending = entry.status === 'pending';
-        body.push([
-          String(i + 1).padStart(2, '0'),
-          safe(entry.company).trim() || '\u2014',
-          description || blank(),
-          contact || blank(),
-          hours ? formatHours(hours) : blank(),
-          { content: pending ? 'Pending' : 'Done', styles: pending ? { textColor: PENDING, fontStyle: 'bold' } : { textColor: MUTED } }
-        ]);
+        body.push(COLUMNS.map(function (column) { return cellFor(column.key, entry, i); }));
       });
       table(tableOptions(y, body));
       y = doc.lastAutoTable.finalY;
@@ -307,10 +337,10 @@
       doc.setTextColor.apply(doc, WHITE);
       var baseline = headY + HEAD_H / 2 + 1.05;
       var x = MARGIN;
-      HEADINGS.forEach(function (heading, i) {
-        if (i === 4) doc.text(heading, x + COL[i] - PAD.right, baseline, { align: 'right' });
-        else doc.text(heading, x + PAD.left, baseline);
-        x += COL[i];
+      COLUMNS.forEach(function (column) {
+        if (column.key === 'hours') doc.text(column.title, x + column.width - PAD.right, baseline, { align: 'right' });
+        else doc.text(column.title, x + PAD.left, baseline);
+        x += column.width;
       });
 
       doc.setDrawColor.apply(doc, LINE);

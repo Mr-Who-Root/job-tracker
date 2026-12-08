@@ -4,6 +4,8 @@
 
   const STORAGE_KEY = 'jobTracker:v1';
   const VIEW_KEY = 'jobTracker:view';
+  const PDF_FIELDS_KEY = 'jobTracker:pdfFields';
+  const PDF_FIELDS = ['description', 'contact', 'hours', 'status'];
   const LIMITS = { name: 80, designation: 80, company: 120, description: 2000, contact: 80 };
   const MAX_HOURS = 24;
   const MAX_HITS = 60;
@@ -166,6 +168,17 @@
     }
   }
 
+  // Which optional columns go into the PDF. Everything is on until the user switches one off.
+  function loadPdfFields() {
+    const fields = {};
+    PDF_FIELDS.forEach((key) => { fields[key] = true; });
+    try {
+      const saved = JSON.parse(localStorage.getItem(PDF_FIELDS_KEY));
+      if (saved && typeof saved === 'object') PDF_FIELDS.forEach((key) => { if (saved[key] === false) fields[key] = false; });
+    } catch (err) { /* keep the defaults */ }
+    return fields;
+  }
+
   let state = loadState();
   const now = new Date();
   const ui = {
@@ -179,7 +192,8 @@
     editingProfile: false,
     exportMode: 'day',
     measure: 'entries',
-    view: loadView()
+    view: loadView(),
+    pdfFields: loadPdfFields()
   };
   let pendingImport = null;
 
@@ -649,6 +663,7 @@
   }
 
   function renderExport() {
+    document.querySelectorAll('input[name="pdfField"]').forEach((box) => { box.checked = ui.pdfFields[box.value] !== false; });
     const custom = ui.exportMode === 'custom';
     $('customRange').hidden = !custom;
     if (custom && !$('customFrom').value && !$('customTo').value) {
@@ -674,7 +689,7 @@
     if (!total) $('rangeCount').textContent = 'No entries in this range yet';
     else if (range.from === range.to) $('rangeCount').textContent = plural(total, 'entry', 'entries');
     else $('rangeCount').textContent = plural(total, 'entry', 'entries') + ' on ' + plural(days.length, 'day', 'days');
-    if (total && hours) $('rangeCount').textContent += ' · ' + formatHours(hours) + ' h';
+    if (total && hours && ui.pdfFields.hours) $('rangeCount').textContent += ' · ' + formatHours(hours) + ' h';
     button.disabled = !total;
     $('sharePdf').disabled = !total;
   }
@@ -698,6 +713,7 @@
       to: range.to,
       profile: state.profile,
       days: collectDays(range.from, range.to),
+      fields: Object.assign({}, ui.pdfFields),
       generatedAt: new Date()
     };
     try {
@@ -1105,6 +1121,13 @@
   });
   $('customFrom').addEventListener('input', renderExport);
   $('customTo').addEventListener('input', renderExport);
+  document.querySelectorAll('input[name="pdfField"]').forEach((box) => {
+    box.addEventListener('change', () => {
+      ui.pdfFields[box.value] = box.checked;
+      try { localStorage.setItem(PDF_FIELDS_KEY, JSON.stringify(ui.pdfFields)); } catch (err) { /* applies for this visit */ }
+      renderExport();
+    });
+  });
   $('downloadPdf').addEventListener('click', downloadPdf);
   $('sharePdf').hidden = !canShareFiles();
   $('sharePdf').addEventListener('click', sharePdf);

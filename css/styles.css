@@ -1662,6 +1662,91 @@ button.bar-row:hover {
   color: var(--muted);
 }
 
+/* ---- Report column choices -------------------------------------------- */
+
+.pdf-fields legend {
+  margin-bottom: 8px;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.check {
+  position: relative;
+  cursor: pointer;
+}
+
+.check input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px 0 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.check span::before {
+  content: "";
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid currentColor;
+  border-radius: 5px;
+}
+
+.check input:checked + span {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.check input:checked + span::before {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.check input:checked + span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 17px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  box-sizing: content-box;
+  transform: translateY(-62%) rotate(45deg);
+}
+
+.check input:focus-visible + span {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.field-note {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 /* ---- Export actions --------------------------------------------------- */
 
 .export-actions {

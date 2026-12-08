@@ -14,7 +14,7 @@ It is a static site with no build step and no server: open `index.html`, or host
 - **Cards or list** — show a day's entries as coloured cards or as a table.
 - **Search** — find entries by company, description, contact or status across every date.
 - **Monthly summary** — entries, hours, pending work and days worked for the month on screen, with a bar chart by company.
-- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range. On devices that support it, the PDF can be shared straight to another app.
+- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range. Choose which columns to include (description, contact, hours, status). On devices that support it, the PDF can be shared straight to another app.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
 - **Installable and offline** — a web app manifest and service worker let it be installed to a phone or desktop and used without a connection.
 - **Light and dark mode** — follows the system setting until you use the switch in the top bar.

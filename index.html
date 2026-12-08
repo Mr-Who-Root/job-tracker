@@ -203,7 +203,7 @@
       <!-- PDF export -->
       <section class="panel export" aria-labelledby="exportTitle">
         <h2 id="exportTitle">Export PDF</h2>
-        <p class="panel-sub">A report with your name, designation and the entries as a table.</p>
+        <p class="panel-sub">A report with your name, designation and the entries as a table. Choose the period and the columns you need.</p>
         <div class="segmented" role="radiogroup" aria-label="Report range">
           <label><input type="radio" name="range" value="day" checked><span>Day</span></label>
           <label><input type="radio" name="range" value="week"><span>Week</span></label>
@@ -220,6 +220,16 @@
             <input id="customTo" type="date">
           </label>
         </div>
+        <fieldset class="pdf-fields">
+          <legend class="field-label">Columns in the report</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="pdfField" value="description" checked><span>Description</span></label>
+            <label class="check"><input type="checkbox" name="pdfField" value="contact" checked><span>Contact</span></label>
+            <label class="check"><input type="checkbox" name="pdfField" value="hours" checked><span>Hours</span></label>
+            <label class="check"><input type="checkbox" name="pdfField" value="status" checked><span>Status</span></label>
+          </div>
+          <p class="field-note">The company name is always included.</p>
+        </fieldset>
         <div class="range-summary" aria-live="polite">
           <p class="range-label" id="rangeLabel"></p>
           <p class="range-count" id="rangeCount"></p>
