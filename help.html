@@ -9,9 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <script src="js/theme.js"></script>
+  <script src="js/theme.js?v=5"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
   <header class="topbar">
@@ -99,6 +99,7 @@
             <li>The calendar opens on the current month with today selected.</li>
             <li>Tap any date to select it. The day panel then shows that date and its entries.</li>
             <li>Use the arrows, or tap the faded month names, to move to the previous or next month.</li>
+            <li>To jump to another year, press the <strong>year</strong> at the top left of the calendar and pick one. The arrows there page through earlier and later years.</li>
             <li>Press <strong>Today</strong> to jump straight back to the current date.</li>
           </ol>
           <h4>Reading the calendar</h4>
@@ -115,6 +116,11 @@
             <img class="shot-dark" src="assets/help/calendar-dark.png" width="358" height="394" loading="lazy" alt="The December calendar with the 10th selected, the 8th outlined as today, and dots under days that have entries.">
             <figcaption>The 10th is selected, the 8th is today, and dotted days have entries.</figcaption>
           </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/calendar-years-light.png" width="358" height="314" loading="lazy" alt="The calendar showing a grid of years from 2016 to 2027 with 2026 selected.">
+            <img class="shot-dark" src="assets/help/calendar-years-dark.png" width="358" height="314" loading="lazy" alt="The calendar showing a grid of years from 2016 to 2027 with 2026 selected.">
+            <figcaption>Press the year to choose another one. A dot marks years that have entries.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -125,18 +131,18 @@
           <h3 id="add-title">Add an entry</h3>
           <ol class="help-list">
             <li>Select the date the work was done.</li>
-            <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>. Names you have used before are offered as you type, so you can pick one instead of retyping it.</li>
+            <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>. Companies you have used before appear in a list under the box as you type; press one to fill it in. The small arrow at the end of the box shows all of them.</li>
             <li>Type a <strong>Description</strong> of what was done. It can run over several lines.</li>
             <li>Fill in any of the extra details:
               <ul class="help-options">
-                <li><strong>Contact person</strong> is who you dealt with. Earlier contacts are suggested as you type.</li>
+                <li><strong>Contact person</strong> is who you dealt with. Earlier contacts are suggested in the same way.</li>
                 <li><strong>Hours</strong> is the time spent, such as 2 or 1.5.</li>
                 <li><strong>Status</strong> is <strong>Done</strong> unless you switch it to <strong>Pending</strong> for work that still needs finishing.</li>
               </ul>
             </li>
             <li>Press <strong>Save entry</strong>. The entry appears below, and the form clears so you can add the next one.</li>
           </ol>
-          <p>Only the company name is required. Repeat for every company you worked with that day; the panel beside the date keeps count of the entries and the hours logged.</p>
+          <p>Only the company name is required. Repeat for every company you worked with that day; the panel beside the date keeps count of the entries and the hours logged. The suggestion lists appear once you have saved at least one entry.</p>
           <p class="help-tip">Entries are stored the moment you save them. While typing a description, <span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span> (<span class="keys"><kbd>⌘</kbd> + <kbd>Enter</kbd></span> on a Mac) saves without reaching for the button.</p>
         </div>
         <div class="help-shots">
@@ -144,6 +150,11 @@
             <img class="shot-light" src="assets/help/add-entry-light.png" width="358" height="687" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, description, contact person, hours and a Done or Pending status.">
             <img class="shot-dark" src="assets/help/add-entry-dark.png" width="358" height="687" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, description, contact person, hours and a Done or Pending status.">
             <figcaption>Fill in what you need, then Save entry.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/suggest-light.png" width="320" height="180" loading="lazy" alt="The Company name box with the letter U typed and a list underneath offering Umbrella Corp and Blue Harbor Café.">
+            <img class="shot-dark" src="assets/help/suggest-dark.png" width="320" height="180" loading="lazy" alt="The Company name box with the letter U typed and a list underneath offering Umbrella Corp and Blue Harbor Café.">
+            <figcaption>Earlier companies are offered as you type.</figcaption>
           </figure>
         </div>
       </section>
@@ -421,6 +432,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
-  <script src="js/pwa.js"></script>
+  <script src="js/pwa.js?v=5"></script>
 </body>
 </html>

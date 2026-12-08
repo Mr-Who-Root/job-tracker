@@ -29,6 +29,7 @@ Everything is stored in the browser's `localStorage` on the device you are using
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
 - To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>. Offline support needs `https` or `localhost`; it is not available when the page is opened straight from a file.
 - When adding a file the app needs offline, list it in `CORE` in `sw.js`.
+- After changing a stylesheet or script, raise the `?v=` number on its `<link>`/`<script>` tags in `index.html` and `help.html`. Browsers keep these files for ten minutes, and the new number makes them fetch the new version straight away.
 
 ## Third-party files
 

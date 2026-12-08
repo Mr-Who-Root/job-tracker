@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js"></script>
+  <script src="js/theme.js?v=5"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=5">
 </head>
 <body>
   <header class="topbar">
@@ -91,7 +91,7 @@
       <!-- Calendar -->
       <section class="calendar" id="calendar" aria-label="Calendar">
         <div class="cal-top">
-          <span class="cal-year" id="calYear"></span>
+          <button class="cal-year" id="calYear" type="button" aria-expanded="false" aria-controls="calYears" aria-label="Change year"><span id="calYearText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           <button class="cal-today" id="calToday" type="button">Today</button>
         </div>
         <div class="cal-nav">
@@ -109,6 +109,18 @@
           <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
         </div>
         <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-years" id="calYears" hidden>
+          <div class="cal-years-nav">
+            <button class="cal-arrow" id="yearsPrev" type="button" aria-label="Earlier years">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <p class="cal-years-range" id="yearsRange" aria-live="polite"></p>
+            <button class="cal-arrow" id="yearsNext" type="button" aria-label="Later years">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <div class="cal-years-grid" id="yearsGrid"></div>
+        </div>
       </section>
 
       <!-- Selected day -->
@@ -132,7 +144,7 @@
           <h3 class="entry-form-title">Add an entry</h3>
           <label class="field">
             <span class="field-label">Company name</span>
-            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" list="companyList" placeholder="Who did you work with?">
+            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who did you work with?">
           </label>
           <label class="field">
             <span class="field-label">Description</span>
@@ -141,7 +153,7 @@
           <div class="entry-extra">
             <label class="field field-contact">
               <span class="field-label">Contact person</span>
-              <input id="contactInput" name="contact" type="text" maxlength="80" autocomplete="off" list="contactList" placeholder="Optional">
+              <input id="contactInput" name="contact" type="text" maxlength="80" autocomplete="off" placeholder="Optional">
             </label>
             <label class="field field-hours">
               <span class="field-label">Hours</span>
@@ -155,8 +167,6 @@
               </div>
             </fieldset>
           </div>
-          <datalist id="companyList"></datalist>
-          <datalist id="contactList"></datalist>
           <p class="field-error" id="addError" role="alert" hidden></p>
           <div class="form-actions">
             <button class="btn btn-primary" type="submit">
@@ -293,8 +303,8 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/pwa.js"></script>
+  <script src="js/pdf.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
+  <script src="js/pwa.js?v=5"></script>
 </body>
 </html>

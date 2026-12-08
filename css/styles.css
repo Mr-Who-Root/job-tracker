@@ -551,10 +551,103 @@ textarea:focus-visible {
 }
 
 .cal-year {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  margin-left: -10px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
   font-size: 1rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
+}
+
+.cal-year svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+
+.cal-year[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.cal-year:hover,
+.cal-year[aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.cal-years-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.cal-years-range {
+  min-width: 9ch;
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.cal-arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.cal-years-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 6px;
+}
+
+.cal-year-option {
+  position: relative;
+  min-height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.12s ease;
+}
+
+.cal-year-option:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.cal-year-option.is-today {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.cal-year-option.is-selected {
+  background: var(--cal-fg);
+  color: var(--cal-bg);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.cal-year-option.has-entries::after {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .cal-today {
@@ -1660,6 +1753,78 @@ button.bar-row:hover {
 
 .summary-empty {
   color: var(--muted);
+}
+
+/* ---- Suggestion drop-down --------------------------------------------- */
+
+.suggest {
+  position: relative;
+  display: block;
+}
+
+.suggest-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.suggest-toggle:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 1;
+}
+
+.suggest-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.suggest.has-toggle input {
+  padding-right: 44px;
+}
+
+.suggest-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  z-index: 10;
+  display: grid;
+  max-height: 264px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.45);
+}
+
+.suggest-option {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.suggest-option:hover,
+.suggest-option.is-active {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 /* ---- Report column choices -------------------------------------------- */

@@ -10,6 +10,10 @@
   const MAX_HOURS = 24;
   const MAX_HITS = 60;
   const TOP_COMPANIES = 6;
+  const MAX_SUGGESTIONS = 8;
+  const YEARS_PER_PAGE = 12;
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2199;
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -24,6 +28,7 @@
 
   const ICONS = {
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>',
+    chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>',
@@ -193,7 +198,9 @@
     exportMode: 'day',
     measure: 'entries',
     view: loadView(),
-    pdfFields: loadPdfFields()
+    pdfFields: loadPdfFields(),
+    pickingYear: false,
+    yearPage: 0
   };
   let pendingImport = null;
 
@@ -285,7 +292,14 @@
     calendar.style.setProperty('--cal-fg', MONTH_COLORS[month][1]);
 
     const short = (m) => MONTHS[(m + 12) % 12].slice(0, 3).toUpperCase();
-    $('calYear').textContent = year;
+    $('calYearText').textContent = year;
+    $('calYear').setAttribute('aria-expanded', String(ui.pickingYear));
+    $('calYear').setAttribute('aria-label', 'Change year, currently ' + year);
+    calendar.querySelector('.cal-nav').hidden = ui.pickingYear;
+    calendar.querySelector('.cal-weekdays').hidden = ui.pickingYear;
+    $('calGrid').hidden = ui.pickingYear;
+    $('calYears').hidden = !ui.pickingYear;
+    if (ui.pickingYear) renderYears();
     $('calMonth').textContent = short(month);
     $('calMonth').setAttribute('aria-label', MONTHS[month] + ' ' + year);
     $('calPrevLabel').textContent = short(month - 1);
@@ -324,10 +338,43 @@
     renderSummary();
   }
 
+  // The year picker: a page of years shown in place of the month grid.
+  function renderYears() {
+    const start = ui.yearPage;
+    const thisYear = new Date().getFullYear();
+    const used = new Set(Object.keys(state.entries).filter((key) => state.entries[key].length).map((key) => Number(key.slice(0, 4))));
+    $('yearsRange').textContent = start + ' – ' + (start + YEARS_PER_PAGE - 1);
+    $('yearsPrev').disabled = start <= MIN_YEAR;
+    $('yearsNext').disabled = start + YEARS_PER_PAGE > MAX_YEAR;
+    const nodes = [];
+    for (let year = start; year < start + YEARS_PER_PAGE; year++) {
+      const selected = year === ui.viewYear;
+      const button = el('button', {
+        type: 'button',
+        class: 'cal-year-option' + (selected ? ' is-selected' : '') + (year === thisYear ? ' is-today' : '') + (used.has(year) ? ' has-entries' : ''),
+        'data-year': String(year),
+        'aria-pressed': String(selected),
+        'aria-label': year + (used.has(year) ? ', has entries' : ''),
+        text: String(year)
+      });
+      nodes.push(button);
+    }
+    $('yearsGrid').replaceChildren.apply($('yearsGrid'), nodes);
+  }
+
+  function toggleYearPicker(open) {
+    ui.pickingYear = open;
+    if (open) ui.yearPage = Math.max(MIN_YEAR, Math.floor(ui.viewYear / YEARS_PER_PAGE) * YEARS_PER_PAGE);
+    renderCalendar();
+    const target = open ? $('yearsGrid').querySelector('.is-selected') : $('calYear');
+    if (target) target.focus();
+  }
+
   function shiftMonth(delta) {
     const d = new Date(ui.viewYear, ui.viewMonth + delta, 1);
     ui.viewYear = d.getFullYear();
     ui.viewMonth = d.getMonth();
+    ui.pickingYear = false;
     renderCalendar();
   }
 
@@ -336,6 +383,7 @@
     ui.selected = key;
     ui.viewYear = d.getFullYear();
     ui.viewMonth = d.getMonth();
+    ui.pickingYear = false;
     ui.editingId = null;
     ui.confirmDeleteId = null;
     ui.newId = null;
@@ -385,11 +433,11 @@
 
   // The edit form, shared by the card and the list view.
   function entryForm(entry) {
-    const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off', list: 'companyList' });
+    const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off' });
     company.value = entry.company;
     const description = el('textarea', { name: 'description', rows: '3', maxlength: LIMITS.description });
     description.value = entry.description;
-    const contact = el('input', { type: 'text', name: 'contact', maxlength: LIMITS.contact, autocomplete: 'off', list: 'contactList', placeholder: 'Optional' });
+    const contact = el('input', { type: 'text', name: 'contact', maxlength: LIMITS.contact, autocomplete: 'off', placeholder: 'Optional' });
     contact.value = entry.contact;
     const hours = el('input', { type: 'number', name: 'hours', inputmode: 'decimal', min: '0', max: String(MAX_HOURS), step: '0.25', placeholder: '0' });
     hours.value = entry.hours == null ? '' : String(entry.hours);
@@ -400,10 +448,10 @@
     };
 
     return el('form', { class: 'entry-edit', novalidate: '' }, [
-      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), company]),
+      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), attachSuggest(company, 'company')]),
       el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
       el('div', { class: 'entry-extra' }, [
-        el('label', { class: 'field field-contact' }, [el('span', { class: 'field-label', text: 'Contact person' }), contact]),
+        el('label', { class: 'field field-contact' }, [el('span', { class: 'field-label', text: 'Contact person' }), attachSuggest(contact, 'contact')]),
         el('label', { class: 'field field-hours' }, [el('span', { class: 'field-label', text: 'Hours' }), hours]),
         el('fieldset', { class: 'field field-status' }, [
           el('legend', { class: 'field-label', text: 'Status' }),
@@ -829,22 +877,143 @@
 
   // ---- Suggestions --------------------------------------------------------
 
-  // Offers company and contact names already used, as the browser's own suggestion list.
+  // Company and contact names already used, most recent first.
+  const suggestions = { company: [], contact: [] };
+  let suggestCount = 0;
+
   function renderSuggestions() {
-    const collect = (field) => {
+    Object.keys(suggestions).forEach((field) => {
       const seen = new Map();
-      Object.keys(state.entries).sort().forEach((key) => {
-        state.entries[key].forEach((entry) => {
-          if (entry[field]) seen.set(entry[field].toLowerCase(), entry[field]);
+      Object.keys(state.entries).sort().reverse().forEach((key) => {
+        state.entries[key].slice().reverse().forEach((entry) => {
+          const id = entry[field] && entry[field].toLowerCase();
+          if (id && !seen.has(id)) seen.set(id, entry[field]);
         });
       });
-      return Array.from(seen.values()).sort((a, b) => a.localeCompare(b)).slice(0, 300);
+      suggestions[field] = Array.from(seen.values());
+      document.querySelectorAll('.suggest-toggle[data-field="' + field + '"]').forEach((button) => {
+        button.hidden = !suggestions[field].length;
+        button.parentNode.classList.toggle('has-toggle', suggestions[field].length > 0);
+      });
+    });
+  }
+
+  // Names containing what has been typed (those starting with it first), minus an exact match.
+  function suggestionsFor(field, text) {
+    const typed = text.trim().toLowerCase();
+    const found = suggestions[field].filter((value) => {
+      const lower = value.toLowerCase();
+      return lower !== typed && (!typed || lower.includes(typed));
+    });
+    if (typed) found.sort((a, b) => (a.toLowerCase().startsWith(typed) ? 0 : 1) - (b.toLowerCase().startsWith(typed) ? 0 : 1));
+    return found.slice(0, MAX_SUGGESTIONS);
+  }
+
+  // Turns a text box into one with a drop-down list of earlier values. Returns the wrapper element.
+  function attachSuggest(input, field) {
+    const what = field === 'company' ? 'companies' : 'contacts';
+    const listId = 'suggest-' + (++suggestCount);
+    const wrap = el('span', { class: 'suggest' });
+    const list = el('span', { class: 'suggest-list', role: 'listbox', id: listId, 'aria-label': 'Earlier ' + what, hidden: '' });
+    const toggle = el('button', { type: 'button', class: 'suggest-toggle', tabindex: '-1', 'data-field': field, 'aria-label': 'Show earlier ' + what, html: ICONS.chevron });
+    toggle.hidden = !suggestions[field].length;
+    wrap.classList.toggle('has-toggle', suggestions[field].length > 0);
+    if (input.parentNode) input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    wrap.appendChild(toggle);
+    wrap.appendChild(list);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-expanded', 'false');
+    input.setAttribute('aria-controls', listId);
+
+    let items = [];
+    let active = -1;
+
+    const mark = () => {
+      Array.from(list.children).forEach((node, i) => {
+        node.classList.toggle('is-active', i === active);
+        node.setAttribute('aria-selected', String(i === active));
+      });
+      if (active >= 0) {
+        input.setAttribute('aria-activedescendant', list.children[active].id);
+        list.children[active].scrollIntoView({ block: 'nearest' });
+      } else {
+        input.removeAttribute('aria-activedescendant');
+      }
     };
-    const fill = (id, values) => {
-      $(id).replaceChildren.apply($(id), values.map((value) => el('option', { value: value })));
+    const close = () => {
+      list.hidden = true;
+      active = -1;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
     };
-    fill('companyList', collect('company'));
-    fill('contactList', collect('contact'));
+    const open = (everything) => {
+      items = suggestionsFor(field, input.value);
+      if (!items.length && everything) items = suggestionsFor(field, '');
+      if (!items.length) return close();
+      list.replaceChildren.apply(list, items.map((value, i) =>
+        el('span', { class: 'suggest-option', role: 'option', id: listId + '-' + i, 'data-index': String(i), text: value })));
+      active = -1;
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      mark();
+    };
+    const choose = (index) => {
+      input.value = items[index];
+      close();
+    };
+
+    // Typing narrows the list; an empty box shows nothing until the arrow is pressed.
+    input.addEventListener('input', () => {
+      if (input.value.trim()) open(false);
+      else close();
+    });
+    input.addEventListener('blur', close);
+    input.addEventListener('keydown', (event) => {
+      if (list.hidden) {
+        if (event.key === 'ArrowDown' && suggestions[field].length) {
+          event.preventDefault();
+          open(true);
+          if (!list.hidden) { active = 0; mark(); }
+        }
+        return;
+      }
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        active = (active + 1) % items.length;
+        mark();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        active = active <= 0 ? items.length - 1 : active - 1;
+        mark();
+      } else if (event.key === 'Enter' && active >= 0) {
+        event.preventDefault(); // pick the name instead of saving the form
+        choose(active);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation(); // close the list only, not the editor around it
+        close();
+      }
+    });
+    // Pressing inside the list or on the arrow must not take focus away from the text box.
+    wrap.addEventListener('pointerdown', (event) => {
+      if (event.target !== input) event.preventDefault();
+    });
+    toggle.addEventListener('click', (event) => {
+      event.preventDefault();
+      input.focus();
+      if (list.hidden) open(true);
+      else close();
+    });
+    list.addEventListener('click', (event) => {
+      const option = event.target.closest('.suggest-option');
+      if (!option) return;
+      event.preventDefault();
+      choose(Number(option.getAttribute('data-index')));
+      input.focus();
+    });
+    return wrap;
   }
 
   // ---- Monthly summary ----------------------------------------------------
@@ -1083,6 +1252,24 @@
   $('calPrevLabel').addEventListener('click', () => shiftMonth(-1));
   $('calNextLabel').addEventListener('click', () => shiftMonth(1));
   $('calToday').addEventListener('click', () => selectDate(todayKey()));
+  $('calYear').addEventListener('click', () => toggleYearPicker(!ui.pickingYear));
+  $('yearsPrev').addEventListener('click', () => {
+    ui.yearPage = Math.max(MIN_YEAR, ui.yearPage - YEARS_PER_PAGE);
+    renderYears();
+  });
+  $('yearsNext').addEventListener('click', () => {
+    if (ui.yearPage + YEARS_PER_PAGE <= MAX_YEAR) ui.yearPage += YEARS_PER_PAGE;
+    renderYears();
+  });
+  $('yearsGrid').addEventListener('click', (event) => {
+    const option = event.target.closest('.cal-year-option');
+    if (!option) return;
+    ui.viewYear = Number(option.getAttribute('data-year'));
+    toggleYearPicker(false);
+  });
+  $('calYears').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') toggleYearPicker(false);
+  });
   $('calGrid').addEventListener('click', (event) => {
     const button = event.target.closest('.cal-day');
     if (button) selectDate(button.getAttribute('data-key'), { focus: true, reveal: true });
@@ -1095,6 +1282,8 @@
     selectDate(addDays(button.getAttribute('data-key'), steps[event.key]), { focus: true });
   });
 
+  attachSuggest($('companyInput'), 'company');
+  attachSuggest($('contactInput'), 'contact');
   $('addForm').addEventListener('submit', addEntry);
   $('entries').addEventListener('click', onEntriesClick);
   $('entries').addEventListener('submit', onEntriesSubmit);

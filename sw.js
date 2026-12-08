@@ -2,8 +2,11 @@
  * Job Tracker — service worker.
  * Network first, so an online visit always gets the latest files; the cached copy
  * is used when the network is down or slow. That is what makes the app work offline.
+ *
+ * Every request re-checks with the server ('no-cache'), because the host lets browsers
+ * reuse files for ten minutes — long enough to pair a new page with an old stylesheet.
  */
-const CACHE = 'job-tracker-v1';
+const CACHE = 'job-tracker-v2';
 const NETWORK_TIMEOUT_MS = 4000;
 
 // Everything needed to open and use the app with no connection.
@@ -45,13 +48,16 @@ self.addEventListener('activate', (event) => {
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
-  const fromNetwork = fetch(request).then((response) => {
+  const fromNetwork = fetch(request, { cache: 'no-cache' }).then((response) => {
     if (response.status === 200 && response.type === 'basic') cache.put(request, response.clone());
     return response;
   });
 
-  const fromCache = async () => {
-    const cached = await cache.match(request, { ignoreSearch: true });
+  // Pages name their styles and scripts with a version (styles.css?v=5). The exact file is
+  // always safe to reuse; any other version of it is only a last resort when offline.
+  const exactCopy = () => cache.match(request);
+  const anyCopy = async () => {
+    const cached = (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
     if (cached) return cached;
     // An unknown page while offline still opens the app.
     return request.mode === 'navigate' ? cache.match('index.html') : undefined;
@@ -65,10 +71,10 @@ async function networkFirst(request) {
   try {
     const first = await Promise.race([fromNetwork, timedOut]);
     if (first !== 'timeout') return first;
-    // Slow connection: show the saved copy now if there is one, otherwise keep waiting.
-    return (await fromCache()) || (await fromNetwork);
+    // Slow connection: show the saved copy of this exact file if there is one, otherwise keep waiting.
+    return (await exactCopy()) || (await fromNetwork);
   } catch (err) {
-    const cached = await fromCache();
+    const cached = await anyCopy();
     if (cached) return cached;
     throw err;
   } finally {
