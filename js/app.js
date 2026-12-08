@@ -3,7 +3,6 @@
   'use strict';
 
   const STORAGE_KEY = 'jobTracker:v1';
-  const THEME_KEY = 'jobTracker:theme';
   const LIMITS = { name: 80, designation: 80, company: 120, description: 2000 };
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
@@ -181,18 +180,6 @@
   function showError(node, message) {
     node.textContent = message || '';
     node.hidden = !message;
-  }
-
-  // ---- Theme --------------------------------------------------------------
-
-  function setTheme(theme, persist) {
-    document.documentElement.dataset.theme = theme;
-    $('themeToggle').setAttribute('aria-checked', String(theme === 'dark'));
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#111110' : '#ECEAE1');
-    if (persist) {
-      try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* theme still applies for this visit */ }
-    }
   }
 
   // ---- Profile ------------------------------------------------------------
@@ -685,10 +672,6 @@
     renderBackup();
   }
 
-  $('themeToggle').addEventListener('click', () => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
-  });
-
   $('editProfile').addEventListener('click', openProfileEditor);
   $('cancelProfile').addEventListener('click', () => {
     ui.editingProfile = false;
@@ -767,24 +750,15 @@
     if (data && (choice === 'merge' || choice === 'replace')) applyImport(data, choice);
   });
 
-  // Stay in step with other tabs, the system theme and the clock.
+  // Stay in step with other tabs and the clock.
   window.addEventListener('storage', (event) => {
     if (event.key === STORAGE_KEY) {
       state = loadState();
       ui.editingId = null;
       ui.confirmDeleteId = null;
       renderAll();
-    } else if (event.key === THEME_KEY && (event.newValue === 'light' || event.newValue === 'dark')) {
-      setTheme(event.newValue, false);
     }
   });
-  if (window.matchMedia) {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
-      let stored = null;
-      try { stored = localStorage.getItem(THEME_KEY); } catch (err) { /* ignore */ }
-      if (stored !== 'light' && stored !== 'dark') setTheme(event.matches ? 'dark' : 'light', false);
-    });
-  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     renderCalendar();
@@ -792,6 +766,5 @@
     if (!$('profileView').hidden) $('greetingText').textContent = greeting();
   });
 
-  setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', false);
   renderAll();
 })();

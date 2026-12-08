@@ -1,5 +1,7 @@
 # Job Tracker
 
+**Live app:** <https://mr-who-root.github.io/job-tracker/> · **Guide:** <https://mr-who-root.github.io/job-tracker/help.html>
+
 A single-page daily work log. Pick a date on the calendar, record the companies you worked with and what was done, then export the log as a PDF report.
 
 It is a static site with no build step and no server: open `index.html`, or host the folder anywhere (GitHub Pages works as-is).
@@ -12,6 +14,7 @@ It is a static site with no build step and no server: open `index.html`, or host
 - **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
 - **Light and dark mode** — follows the system setting until you use the switch in the top bar.
+- **How to use** — an illustrated guide to every feature, opened from the top bar (`help.html`).
 
 ## Where the data lives
 

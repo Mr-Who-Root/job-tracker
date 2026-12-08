@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How to use · Job Tracker</title>
+  <meta name="description" content="Step-by-step guide to Job Tracker: profile, calendar, entries, PDF reports, JSON backup and themes.">
+  <meta name="theme-color" content="#ECEAE1">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="js/theme.js"></script>
+  <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html" aria-label="Job Tracker home">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="currentColor"/>
+          <path class="brand-check" d="M9.5 16.5l4.5 4.5 8.5-9.5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>Job Tracker</h1>
+      </a>
+      <div class="topbar-actions">
+        <a class="help-link" href="index.html" aria-label="Back to the app">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          <span>Back to app</span>
+        </a>
+        <button class="theme-switch" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          <span class="theme-knob" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell help">
+    <p class="help-eyebrow">Guide</p>
+    <h2 class="help-title">How to use Job Tracker</h2>
+    <p class="help-lead">Job Tracker is a daily work log. Pick a date, note each company you worked with and what was done, then turn any day, week, month or date range into a PDF report.</p>
+
+    <nav class="help-toc" aria-label="On this page">
+      <a href="#profile"><span>01</span>Profile</a>
+      <a href="#calendar"><span>02</span>Pick a date</a>
+      <a href="#add"><span>03</span>Add an entry</a>
+      <a href="#edit"><span>04</span>Edit or delete</a>
+      <a href="#pdf"><span>05</span>Export a PDF</a>
+      <a href="#backup"><span>06</span>Backup and transfer</a>
+      <a href="#theme"><span>07</span>Light and dark</a>
+      <a href="#notes"><span>08</span>Good to know</a>
+    </nav>
+
+    <figure class="shot shot-wide">
+      <img class="shot-light" src="assets/help/overview-light.png" width="1200" height="860" loading="lazy" alt="Job Tracker on a laptop: your name at the top, the calendar and export panel on the left, the selected day and its entries on the right.">
+      <img class="shot-dark" src="assets/help/overview-dark.png" width="1200" height="860" loading="lazy" alt="Job Tracker on a laptop: your name at the top, the calendar and export panel on the left, the selected day and its entries on the right.">
+      <figcaption>On a laptop the calendar sits beside the selected day. On a phone the same sections stack in one column.</figcaption>
+    </figure>
+
+    <div class="help-steps">
+      <!-- 01 -->
+      <section class="help-step" id="profile" aria-labelledby="profile-title">
+        <div class="help-body">
+          <span class="help-num">01</span>
+          <h3 id="profile-title">Set up your profile</h3>
+          <ol class="help-list">
+            <li>The first time you open Job Tracker it asks who you are. Type your <strong>Name</strong> and your <strong>Designation</strong>, for example CEO or Sales Manager.</li>
+            <li>Press <strong>Save profile</strong>. From then on the page greets you by name.</li>
+            <li>To change either one later, press <strong>Edit</strong> next to your name.</li>
+          </ol>
+          <p class="help-tip">Your name and designation are printed at the top of every PDF report, so a name is needed before you can export one.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/profile-setup-light.png" width="358" height="356" loading="lazy" alt="The profile form with Name and Designation filled in and a Save profile button.">
+            <img class="shot-dark" src="assets/help/profile-setup-dark.png" width="358" height="356" loading="lazy" alt="The profile form with Name and Designation filled in and a Save profile button.">
+            <figcaption>First visit: fill in both boxes and save.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/profile-light.png" width="358" height="77" loading="lazy" alt="The greeting showing the saved name and designation, with an Edit button.">
+            <img class="shot-dark" src="assets/help/profile-dark.png" width="358" height="77" loading="lazy" alt="The greeting showing the saved name and designation, with an Edit button.">
+            <figcaption>After saving. Edit reopens the form.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 02 -->
+      <section class="help-step" id="calendar" aria-labelledby="calendar-title">
+        <div class="help-body">
+          <span class="help-num">02</span>
+          <h3 id="calendar-title">Pick a date</h3>
+          <ol class="help-list">
+            <li>The calendar opens on the current month with today selected.</li>
+            <li>Tap any date to select it. The day panel then shows that date and its entries.</li>
+            <li>Use the arrows, or tap the faded month names, to move to the previous or next month.</li>
+            <li>Press <strong>Today</strong> to jump straight back to the current date.</li>
+          </ol>
+          <h4>Reading the calendar</h4>
+          <ul class="help-options">
+            <li><strong>Filled circle</strong> is the date you have selected.</li>
+            <li><strong>Outlined circle</strong> is today.</li>
+            <li><strong>Small dot</strong> under a number means that day already has entries.</li>
+          </ul>
+          <p class="help-tip">With a keyboard, focus a date and use the arrow keys to move one day or one week at a time.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/calendar-light.png" width="358" height="394" loading="lazy" alt="The December calendar with the 10th selected, the 8th outlined as today, and dots under days that have entries.">
+            <img class="shot-dark" src="assets/help/calendar-dark.png" width="358" height="394" loading="lazy" alt="The December calendar with the 10th selected, the 8th outlined as today, and dots under days that have entries.">
+            <figcaption>The 10th is selected, the 8th is today, and dotted days have entries.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 03 -->
+      <section class="help-step" id="add" aria-labelledby="add-title">
+        <div class="help-body">
+          <span class="help-num">03</span>
+          <h3 id="add-title">Add an entry</h3>
+          <ol class="help-list">
+            <li>Select the date the work was done.</li>
+            <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>.</li>
+            <li>Type a <strong>Description</strong> of what was done. It is optional and can run over several lines.</li>
+            <li>Press <strong>Save entry</strong>. The entry appears as a card below, and the form clears so you can add the next one.</li>
+          </ol>
+          <p>Repeat for every company you worked with that day. There is no limit on entries per date, and the number beside the date keeps count.</p>
+          <p class="help-tip">Entries are stored the moment you save them. While typing a description, <span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span> (<span class="keys"><kbd>⌘</kbd> + <kbd>Enter</kbd></span> on a Mac) saves without reaching for the button.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/add-entry-light.png" width="358" height="514" loading="lazy" alt="The selected date with the Add an entry form filled in: company name Globex and a one-line description.">
+            <img class="shot-dark" src="assets/help/add-entry-dark.png" width="358" height="514" loading="lazy" alt="The selected date with the Add an entry form filled in: company name Globex and a one-line description.">
+            <figcaption>Fill in the two boxes, then Save entry.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entries-light.png" width="358" height="472" loading="lazy" alt="Three saved entries shown as coloured cards, each with a company name, description, and Edit and Delete buttons.">
+            <img class="shot-dark" src="assets/help/entries-dark.png" width="358" height="472" loading="lazy" alt="Three saved entries shown as coloured cards, each with a company name, description, and Edit and Delete buttons.">
+            <figcaption>Saved entries for the day, in the order you added them.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 04 -->
+      <section class="help-step" id="edit" aria-labelledby="edit-title">
+        <div class="help-body">
+          <span class="help-num">04</span>
+          <h3 id="edit-title">Edit or delete an entry</h3>
+          <h4>To edit</h4>
+          <ol class="help-list">
+            <li>Press <strong>Edit</strong> on the entry's card.</li>
+            <li>Change the company name or the description.</li>
+            <li>Press <strong>Save</strong>. To leave it as it was, press <strong>Cancel</strong> or the <kbd>Esc</kbd> key.</li>
+          </ol>
+          <h4>To delete</h4>
+          <ol class="help-list">
+            <li>Press <strong>Delete</strong> on the entry's card.</li>
+            <li>The card asks “Delete this entry?”. Press <strong>Delete</strong> again to confirm, or <strong>Cancel</strong> to keep it.</li>
+          </ol>
+          <p class="help-tip">A deleted entry cannot be brought back, which is why the card asks twice.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entry-edit-light.png" width="358" height="286" loading="lazy" alt="An entry card in edit mode with editable company name and description boxes, and Cancel and Save buttons.">
+            <img class="shot-dark" src="assets/help/entry-edit-dark.png" width="358" height="286" loading="lazy" alt="An entry card in edit mode with editable company name and description boxes, and Cancel and Save buttons.">
+            <figcaption>Editing happens inside the card.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/entry-delete-light.png" width="358" height="142" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
+            <img class="shot-dark" src="assets/help/entry-delete-dark.png" width="358" height="142" loading="lazy" alt="An entry card asking Delete this entry, with Cancel and Delete buttons.">
+            <figcaption>Delete asks for confirmation first.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 05 -->
+      <section class="help-step" id="pdf" aria-labelledby="pdf-title">
+        <div class="help-body">
+          <span class="help-num">05</span>
+          <h3 id="pdf-title">Export a PDF report</h3>
+          <ol class="help-list">
+            <li>Select a date on the calendar. The report period is worked out from that date.</li>
+            <li>Under <strong>Export PDF</strong>, choose how much to include:
+              <ul class="help-options">
+                <li><strong>Day</strong> covers only the selected date.</li>
+                <li><strong>Week</strong> covers the Sunday-to-Saturday week that contains it.</li>
+                <li><strong>Month</strong> covers the whole calendar month that contains it.</li>
+                <li><strong>Custom</strong> shows <strong>From</strong> and <strong>To</strong> boxes so you can pick any two dates.</li>
+              </ul>
+            </li>
+            <li>Check the line under the buttons. It shows the exact dates and how many entries will be in the report.</li>
+            <li>Press <strong>Download PDF</strong>. The file is saved to your downloads folder.</li>
+          </ol>
+          <h4>What the report contains</h4>
+          <ul class="help-options">
+            <li>Your name and designation.</li>
+            <li>The date or period, and the number of entries.</li>
+            <li>A table of every entry with its company and description. For more than one day the table is grouped under each date, and days with no entries are left out.</li>
+          </ul>
+          <p class="help-tip">If <strong>Download PDF</strong> is greyed out, there are no entries in the chosen period yet.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/export-light.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates and the number of entries above a Download PDF button.">
+            <img class="shot-dark" src="assets/help/export-dark.png" width="358" height="299" loading="lazy" alt="The Export PDF panel with Week selected, showing the week's dates and the number of entries above a Download PDF button.">
+            <figcaption>Week selected: the summary shows what will be exported.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/export-custom-light.png" width="358" height="387" loading="lazy" alt="The Export PDF panel with Custom selected, showing From and To date boxes.">
+            <img class="shot-dark" src="assets/help/export-custom-dark.png" width="358" height="387" loading="lazy" alt="The Export PDF panel with Custom selected, showing From and To date boxes.">
+            <figcaption>Custom adds From and To dates.</figcaption>
+          </figure>
+          <figure class="shot shot-paper">
+            <img src="assets/help/report.png" width="1131" height="900" loading="lazy" alt="Top of a weekly PDF report: a dark header reading Weekly Report, then who prepared it, the period and entry count, and a table of entries grouped by date.">
+            <figcaption>The top of a weekly report.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 06 -->
+      <section class="help-step" id="backup" aria-labelledby="backup-title">
+        <div class="help-body">
+          <span class="help-num">06</span>
+          <h3 id="backup-title">Back up or move your data</h3>
+          <p>Your entries are saved only in the browser you are using. To carry on from another computer or phone, or simply to keep a safe copy, export them to a file.</p>
+          <h4>On the device that has your data</h4>
+          <ol class="help-list">
+            <li>Under <strong>Backup &amp; transfer</strong>, press <strong>Export JSON</strong>. A file named like <strong>job-tracker-backup_2026-12-08.json</strong> is saved to your downloads folder.</li>
+            <li>Send that file to the other device by email, USB drive or cloud storage.</li>
+          </ol>
+          <h4>On the other device</h4>
+          <ol class="help-list">
+            <li>Open Job Tracker, press <strong>Import JSON</strong> and choose the file.</li>
+            <li>If that browser already has entries, choose what to do:
+              <ul class="help-options">
+                <li><strong>Merge with my data</strong> adds the file's entries to the ones already there. Entries you already have are skipped, and if the same entry was edited in both places the newer version is kept.</li>
+                <li><strong>Replace my data</strong> deletes what is in that browser and loads only the file.</li>
+                <li><strong>Cancel</strong> changes nothing.</li>
+              </ul>
+            </li>
+            <li>Carry on adding entries for any date, then export PDFs as usual.</li>
+          </ol>
+          <p class="help-tip">Importing into a browser with no profile also brings across your name and designation.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/backup-light.png" width="358" height="239" loading="lazy" alt="The Backup and transfer panel with Export JSON and Import JSON buttons and a count of saved entries.">
+            <img class="shot-dark" src="assets/help/backup-dark.png" width="358" height="239" loading="lazy" alt="The Backup and transfer panel with Export JSON and Import JSON buttons and a count of saved entries.">
+            <figcaption>Export on one device, import on the other.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/import-dialog-light.png" width="352" height="396" loading="lazy" alt="The Import backup dialog offering Merge with my data, Replace my data and Cancel.">
+            <img class="shot-dark" src="assets/help/import-dialog-dark.png" width="352" height="396" loading="lazy" alt="The Import backup dialog offering Merge with my data, Replace my data and Cancel.">
+            <figcaption>Shown only when the browser already has entries.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 07 -->
+      <section class="help-step" id="theme" aria-labelledby="theme-title">
+        <div class="help-body">
+          <span class="help-num">07</span>
+          <h3 id="theme-title">Switch between light and dark</h3>
+          <ol class="help-list">
+            <li>Use the sun and moon switch at the top right of the page.</li>
+            <li>Your choice is remembered the next time you open Job Tracker in this browser.</li>
+          </ol>
+          <p class="help-tip">Until you use the switch, Job Tracker follows your device's own light or dark setting.</p>
+        </div>
+        <div class="help-shots">
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/topbar-light.png" width="390" height="56" loading="lazy" alt="The top bar with the How to use button and the light and dark switch on the right.">
+            <img class="shot-dark" src="assets/help/topbar-dark.png" width="390" height="56" loading="lazy" alt="The top bar with the How to use button and the light and dark switch on the right.">
+            <figcaption>The switch is always at the top right. The button beside it opens this guide.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 08 -->
+      <section class="help-step" id="notes" aria-labelledby="notes-title">
+        <div class="help-body">
+          <span class="help-num">08</span>
+          <h3 id="notes-title">Good to know</h3>
+          <ul class="help-options help-notes">
+            <li><strong>Your data stays on your device.</strong> There is no account and nothing is uploaded.</li>
+            <li><strong>Each browser keeps its own copy.</strong> Chrome and Safari on the same computer do not share entries. Use Export JSON and Import JSON to move between them.</li>
+            <li><strong>Clearing browsing data removes your entries</strong>, and a private window forgets them when it closes. Export a JSON backup of anything you want to keep.</li>
+            <li><strong>PDF text is limited to Latin characters.</strong> Emoji and non-Latin scripts show correctly in the app but print as “?” in the PDF.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <div class="help-cta">
+      <p>Ready to log today's work?</p>
+      <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
+    </div>
+  </main>
+</body>
+</html>
