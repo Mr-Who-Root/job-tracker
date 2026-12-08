@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Job Tracker</title>
+  <meta name="description" content="Log the companies you worked with each day, then export daily, weekly, monthly or custom PDF reports.">
+  <meta name="theme-color" content="#ECEAE1">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script>
+    // Apply the saved (or system) theme before first paint.
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem('jobTracker:theme'); } catch (e) {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="currentColor"/>
+          <path class="brand-check" d="M9.5 16.5l4.5 4.5 8.5-9.5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>Job Tracker</h1>
+      </div>
+      <button class="theme-switch" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+        <span class="theme-knob" aria-hidden="true"></span>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Profile -->
+    <section class="profile" aria-label="Your profile">
+      <div class="profile-view" id="profileView" hidden>
+        <div class="profile-text">
+          <p class="greeting"><span id="greetingText">Good Morning</span>, <strong id="profileName"></strong></p>
+          <p class="designation" id="profileDesignation"></p>
+        </div>
+        <button class="btn btn-sm" id="editProfile" type="button">Edit</button>
+        <div class="avatar" id="avatar" aria-hidden="true"></div>
+      </div>
+
+      <form class="profile-form" id="profileForm" hidden novalidate>
+        <h2 id="profileFormTitle">Set up your profile</h2>
+        <p class="form-hint">Your name and designation appear on every PDF report.</p>
+        <div class="profile-fields">
+          <label class="field">
+            <span class="field-label">Name</span>
+            <input id="nameInput" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
+          </label>
+          <label class="field">
+            <span class="field-label">Designation</span>
+            <input id="designationInput" name="designation" type="text" maxlength="80" autocomplete="organization-title" placeholder="CEO, Sales Manager…">
+          </label>
+        </div>
+        <p class="field-error" id="profileError" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="btn" id="cancelProfile" type="button" hidden>Cancel</button>
+          <button class="btn btn-primary" type="submit">Save profile</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="layout">
+      <!-- Calendar -->
+      <section class="calendar" id="calendar" aria-label="Calendar">
+        <div class="cal-top">
+          <span class="cal-year" id="calYear"></span>
+          <button class="cal-today" id="calToday" type="button">Today</button>
+        </div>
+        <div class="cal-nav">
+          <button class="cal-adjacent" id="calPrevLabel" type="button" tabindex="-1" aria-hidden="true"></button>
+          <button class="cal-arrow" id="calPrev" type="button" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <h2 class="cal-month" id="calMonth" aria-live="polite"></h2>
+          <button class="cal-arrow" id="calNext" type="button" aria-label="Next month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button class="cal-adjacent" id="calNextLabel" type="button" tabindex="-1" aria-hidden="true"></button>
+        </div>
+        <div class="cal-weekdays" aria-hidden="true">
+          <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </section>
+
+      <!-- Selected day -->
+      <section class="day" id="day" aria-labelledby="dayTitle">
+        <header class="day-head">
+          <div class="day-date">
+            <p class="day-weekday" id="dayWeekday"></p>
+            <h2 class="day-title" id="dayTitle">
+              <span class="day-num" id="dayNum"></span>
+              <span class="day-month" id="dayMonth"></span>
+            </h2>
+          </div>
+          <div class="day-stat">
+            <span class="day-count" id="dayCount">0</span>
+            <span class="day-count-label" id="dayCountLabel">entries</span>
+          </div>
+        </header>
+
+        <form class="entry-form" id="addForm" novalidate>
+          <h3 class="entry-form-title">Add an entry</h3>
+          <label class="field">
+            <span class="field-label">Company name</span>
+            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who did you work with?">
+          </label>
+          <label class="field">
+            <span class="field-label">Description</span>
+            <textarea id="descriptionInput" name="description" rows="3" maxlength="2000" placeholder="What was done?"></textarea>
+          </label>
+          <p class="field-error" id="addError" role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              Save entry
+            </button>
+          </div>
+        </form>
+
+        <ol class="entries" id="entries"></ol>
+        <p class="empty" id="emptyState" hidden>Nothing logged for this day yet. Add your first entry above.</p>
+      </section>
+
+      <!-- PDF export -->
+      <section class="panel export" aria-labelledby="exportTitle">
+        <h2 id="exportTitle">Export PDF</h2>
+        <p class="panel-sub">A report with your name, designation and the entries as a table.</p>
+        <div class="segmented" role="radiogroup" aria-label="Report range">
+          <label><input type="radio" name="range" value="day" checked><span>Day</span></label>
+          <label><input type="radio" name="range" value="week"><span>Week</span></label>
+          <label><input type="radio" name="range" value="month"><span>Month</span></label>
+          <label><input type="radio" name="range" value="custom"><span>Custom</span></label>
+        </div>
+        <div class="custom-range" id="customRange" hidden>
+          <label class="field">
+            <span class="field-label">From</span>
+            <input id="customFrom" type="date">
+          </label>
+          <label class="field">
+            <span class="field-label">To</span>
+            <input id="customTo" type="date">
+          </label>
+        </div>
+        <div class="range-summary" aria-live="polite">
+          <p class="range-label" id="rangeLabel"></p>
+          <p class="range-count" id="rangeCount"></p>
+        </div>
+        <button class="btn btn-primary btn-block" id="downloadPdf" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+          Download PDF
+        </button>
+      </section>
+
+      <!-- JSON backup -->
+      <section class="panel backup" aria-labelledby="backupTitle">
+        <h2 id="backupTitle">Backup &amp; transfer</h2>
+        <p class="panel-sub">Everything is saved in this browser. Export a JSON file to move your data to another device, then import it there.</p>
+        <div class="backup-actions">
+          <button class="btn" id="exportJson" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+            Export JSON
+          </button>
+          <button class="btn" id="importJson" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg>
+            Import JSON
+          </button>
+          <input id="importFile" type="file" accept="application/json,.json" hidden>
+        </div>
+        <p class="backup-stat" id="backupStat"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="importDialog" aria-labelledby="importTitle">
+    <form method="dialog">
+      <h2 id="importTitle">Import backup</h2>
+      <p id="importSummary"></p>
+      <p class="dialog-note" id="importNote"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-primary" value="merge">Merge with my data</button>
+        <button class="btn btn-danger" value="replace">Replace my data</button>
+        <button class="btn" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

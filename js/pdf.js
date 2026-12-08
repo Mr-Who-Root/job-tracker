@@ -1,0 +1,293 @@
+/*
+ * Job Tracker — PDF report builder.
+ * Pure function of its inputs so it runs the same in the browser and in Node (for tests).
+ */
+(function (root) {
+  'use strict';
+
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  var INK = [22, 22, 22];
+  var CREAM = [236, 234, 225];
+  var MUTED = [112, 110, 101];
+  var LINE = [216, 213, 202];
+  var WHITE = [255, 255, 255];
+  var PALETTE = [[140, 74, 78], [207, 67, 38], [169, 171, 234], [169, 212, 142], [52, 52, 52]];
+
+  var PAGE_W = 210;
+  var PAGE_H = 297;
+  var MARGIN = 14;
+
+  var TITLES = { day: 'Daily Report', week: 'Weekly Report', month: 'Monthly Report', custom: 'Custom Report' };
+
+  // Characters the built-in PDF fonts can draw (Windows-1252) beyond Latin-1.
+  var CP1252_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+
+  function parseKey(key) {
+    var p = key.split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  function longDate(key) {
+    var d = parseKey(key);
+    return WEEKDAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function shortDate(key, withYear) {
+    var d = parseKey(key);
+    return d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3) + (withYear === false ? '' : ' ' + d.getFullYear());
+  }
+
+  function periodLabel(kind, from, to) {
+    if (kind === 'day' || from === to) return longDate(from);
+    var a = parseKey(from);
+    var b = parseKey(to);
+    if (kind === 'month') return MONTHS[a.getMonth()] + ' ' + a.getFullYear();
+    return shortDate(from, a.getFullYear() !== b.getFullYear()) + ' – ' + shortDate(to);
+  }
+
+  function dayCount(from, to) {
+    return Math.round((parseKey(to) - parseKey(from)) / 86400000) + 1;
+  }
+
+  function plural(n, word, pluralWord) {
+    return n + ' ' + (n === 1 ? word : pluralWord || word + 's');
+  }
+
+  // The standard PDF fonts cannot draw characters outside Windows-1252.
+  function safe(text) {
+    var out = '';
+    var s = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/\t/g, '  ');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      var code = s.charCodeAt(i);
+      if (ch === '\n' || (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff) || CP1252_EXTRA.indexOf(ch) !== -1) {
+        out += ch;
+      } else if (code >= 0xd800 && code <= 0xdbff) {
+        out += '?';
+        i++; // skip the second half of a surrogate pair
+      } else {
+        out += '?';
+      }
+    }
+    return out;
+  }
+
+  function fitLine(doc, text, maxWidth) {
+    var line = String(text).replace(/\s*\n\s*/g, ' ');
+    if (doc.getTextWidth(line) <= maxWidth) return line;
+    while (line.length > 1 && doc.getTextWidth(line + '\u2026') > maxWidth) line = line.slice(0, -1);
+    return line.replace(/\s+$/, '') + '\u2026';
+  }
+
+  function fileName(report) {
+    if (report.kind === 'day' || report.from === report.to) return 'job-tracker_' + report.from + '.pdf';
+    if (report.kind === 'month') return 'job-tracker_' + report.from.slice(0, 7) + '.pdf';
+    return 'job-tracker_' + report.kind + '_' + report.from + '_to_' + report.to + '.pdf';
+  }
+
+  /**
+   * lib:    { jsPDF, autoTable? }
+   * report: { kind, from, to, profile: {name, designation}, days: [{date, entries: [{company, description}]}], generatedAt }
+   */
+  function buildReport(lib, report) {
+    var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    var table = function (opts) {
+      if (typeof doc.autoTable === 'function') doc.autoTable(opts);
+      else lib.autoTable(doc, opts);
+    };
+
+    var title = TITLES[report.kind] || 'Report';
+    var period = periodLabel(report.kind, report.from, report.to);
+    var name = safe(report.profile.name).trim() || 'Unnamed';
+    var designation = safe(report.profile.designation).trim();
+    var days = report.days.filter(function (d) { return d.entries.length > 0; });
+    var total = days.reduce(function (n, d) { return n + d.entries.length; }, 0);
+    var generated = report.generatedAt || new Date();
+    var isSingleDay = report.from === report.to;
+    var right = PAGE_W - MARGIN;
+
+    doc.setProperties({ title: 'Job Tracker – ' + title + ' – ' + period, subject: title, author: name, creator: 'Job Tracker' });
+
+    // ---- Header band ------------------------------------------------------
+    doc.setFillColor.apply(doc, INK);
+    doc.rect(0, 0, PAGE_W, 42, 'F');
+    var seg = PAGE_W / PALETTE.length;
+    PALETTE.forEach(function (c, i) {
+      doc.setFillColor.apply(doc, c);
+      doc.rect(i * seg, 42, seg + 0.2, 2.4, 'F');
+    });
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor.apply(doc, CREAM);
+    doc.text('JOB TRACKER', MARGIN, 16, { charSpace: 1.1 });
+    doc.setFontSize(26);
+    doc.setTextColor.apply(doc, WHITE);
+    doc.text(title, MARGIN, 30.5);
+
+    doc.setFontSize(7.5);
+    doc.setTextColor(170, 168, 158);
+    // Letter-spacing is not included in jsPDF's right-align maths, so place it by hand.
+    var genLabel = 'GENERATED';
+    doc.text(genLabel, right - doc.getTextWidth(genLabel) - 0.6 * (genLabel.length - 1), 16, { charSpace: 0.6 });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor.apply(doc, CREAM);
+    var hh = String(generated.getHours()).padStart(2, '0');
+    var mm = String(generated.getMinutes()).padStart(2, '0');
+    doc.text(generated.getDate() + ' ' + MONTHS[generated.getMonth()].slice(0, 3) + ' ' + generated.getFullYear() + ', ' + hh + ':' + mm, right, 22, { align: 'right' });
+
+    // ---- Info block -------------------------------------------------------
+    var cols = [MARGIN, 92, 162];
+    var label = function (text, x) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor.apply(doc, MUTED);
+      doc.text(text, x, 56.5, { charSpace: 0.6 });
+    };
+    var value = function (text, x, maxWidth, size) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(size || 12);
+      doc.setTextColor.apply(doc, INK);
+      doc.text(fitLine(doc, text, maxWidth), x, 63.5);
+    };
+    var sub = function (text, x, maxWidth) {
+      if (!text) return;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor.apply(doc, MUTED);
+      doc.text(fitLine(doc, text, maxWidth), x, 69);
+    };
+
+    label('PREPARED BY', cols[0]);
+    value(name, cols[0], cols[1] - cols[0] - 6, 13);
+    sub(designation, cols[0], cols[1] - cols[0] - 6);
+
+    label(isSingleDay ? 'DATE' : 'PERIOD', cols[1]);
+    value(period, cols[1], cols[2] - cols[1] - 5, 11.5);
+    sub(isSingleDay ? '' : plural(dayCount(report.from, report.to), 'day'), cols[1], cols[2] - cols[1] - 5);
+
+    label('ENTRIES', cols[2]);
+    value(String(total), cols[2], right - cols[2], 13);
+    sub(isSingleDay ? '' : 'on ' + plural(days.length, 'day'), cols[2], right - cols[2]);
+
+    doc.setDrawColor.apply(doc, LINE);
+    doc.setLineWidth(0.3);
+    doc.line(MARGIN, 75, right, 75);
+
+    // ---- Table ------------------------------------------------------------
+    // One table per day so a date heading is never left alone at the foot of a page.
+    // The column header bar and page chrome are drawn afterwards, once the page count is known.
+    var COL = [13, 56, PAGE_W - 2 * MARGIN - 13 - 56];
+    var PAD = { top: 3.2, right: 3.5, bottom: 3.2, left: 3.5 };
+    var HEAD_H = 9.4;
+    var FIRST_TOP = 81;
+    var NEXT_TOP = 22;
+    var BOTTOM = 20;
+    var LINE_H = (10 * 1.15) / (72 / 25.4);
+    var GROUP_H = (9.5 * 1.15) / (72 / 25.4) + PAD.top + PAD.bottom;
+
+    var rowHeight = function (entry) {
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      var a = doc.splitTextToSize(safe(entry.company).trim() || '-', COL[1] - PAD.left - PAD.right).length;
+      doc.setFont('helvetica', 'normal');
+      var b = doc.splitTextToSize(safe(entry.description).trim() || '-', COL[2] - PAD.left - PAD.right).length;
+      return Math.max(a, b) * LINE_H + PAD.top + PAD.bottom;
+    };
+
+    var tableOptions = function (startY, body) {
+      return {
+        startY: startY,
+        margin: { top: NEXT_TOP + HEAD_H, right: MARGIN, bottom: BOTTOM, left: MARGIN },
+        body: body,
+        theme: 'plain',
+        showHead: 'never',
+        rowPageBreak: 'avoid',
+        styles: { font: 'helvetica', fontSize: 10, textColor: INK, cellPadding: PAD, overflow: 'linebreak', valign: 'top', lineColor: LINE },
+        bodyStyles: { lineWidth: { bottom: 0.2 } },
+        columnStyles: {
+          0: { cellWidth: COL[0], textColor: MUTED },
+          1: { cellWidth: COL[1], fontStyle: 'bold' },
+          2: { cellWidth: COL[2] }
+        }
+      };
+    };
+
+    var y = FIRST_TOP + HEAD_H;
+    if (!days.length) {
+      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: 3, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
+    }
+    days.forEach(function (day) {
+      var body = [];
+      if (!isSingleDay) {
+        if (y + GROUP_H + rowHeight(day.entries[0]) + 1 > PAGE_H - BOTTOM) {
+          doc.addPage();
+          y = NEXT_TOP + HEAD_H;
+        }
+        body.push([
+          { content: longDate(day.date), colSpan: 2, styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK } },
+          { content: plural(day.entries.length, 'entry', 'entries'), styles: { fillColor: CREAM, fontSize: 8.5, textColor: MUTED, halign: 'right', fontStyle: 'normal' } }
+        ]);
+      }
+      day.entries.forEach(function (entry, i) {
+        var description = safe(entry.description).trim();
+        body.push([
+          String(i + 1).padStart(2, '0'),
+          safe(entry.company).trim() || '\u2014',
+          description ? description : { content: '\u2014', styles: { textColor: MUTED } }
+        ]);
+      });
+      table(tableOptions(y, body));
+      y = doc.lastAutoTable.finalY;
+    });
+
+    // ---- Page chrome: column header, continuation header, footer ----------
+    var pages = doc.getNumberOfPages();
+    var signature = 'Job Tracker  \u00B7  ' + name + (designation ? ', ' + designation : '');
+    for (var p = 1; p <= pages; p++) {
+      doc.setPage(p);
+
+      if (p > 1) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor.apply(doc, INK);
+        doc.text(title, MARGIN, 13);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor.apply(doc, MUTED);
+        doc.text(period, right, 13, { align: 'right' });
+        doc.setDrawColor.apply(doc, LINE);
+        doc.setLineWidth(0.3);
+        doc.line(MARGIN, 16.5, right, 16.5);
+      }
+
+      var headY = p === 1 ? FIRST_TOP : NEXT_TOP;
+      doc.setFillColor.apply(doc, INK);
+      doc.rect(MARGIN, headY, PAGE_W - 2 * MARGIN, HEAD_H, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor.apply(doc, WHITE);
+      var baseline = headY + HEAD_H / 2 + 1.05;
+      doc.text('#', MARGIN + PAD.left, baseline);
+      doc.text('Company', MARGIN + COL[0] + PAD.left, baseline);
+      doc.text('Description', MARGIN + COL[0] + COL[1] + PAD.left, baseline);
+
+      doc.setDrawColor.apply(doc, LINE);
+      doc.setLineWidth(0.3);
+      doc.line(MARGIN, PAGE_H - 13, right, PAGE_H - 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor.apply(doc, MUTED);
+      doc.text(fitLine(doc, signature, 140), MARGIN, PAGE_H - 8);
+      doc.text('Page ' + p + ' of ' + pages, right, PAGE_H - 8, { align: 'right' });
+    }
+
+    return doc;
+  }
+
+  var api = { buildReport: buildReport, fileName: fileName, periodLabel: periodLabel, longDate: longDate, shortDate: shortDate, safe: safe };
+  root.JobTrackerPDF = api;
+  if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

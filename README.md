@@ -1,0 +1,28 @@
+# Job Tracker
+
+A single-page daily work log. Pick a date on the calendar, record the companies you worked with and what was done, then export the log as a PDF report.
+
+It is a static site with no build step and no server: open `index.html`, or host the folder anywhere (GitHub Pages works as-is).
+
+## Features
+
+- **Profile** — your name and designation, shown in the header and printed on every report.
+- **Calendar** — tap a date to see and add entries for that day; days with entries are marked with a dot.
+- **Entries** — company name and description, with save, edit and delete. Add as many per day as you need.
+- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range.
+- **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
+- **Light and dark mode** — follows the system setting until you use the switch in the top bar.
+
+## Where the data lives
+
+Everything is stored in the browser's `localStorage` on the device you are using. Nothing is uploaded. Clearing the browser's site data removes it, so export a JSON backup for anything you want to keep or move.
+
+## Notes
+
+- PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
+- To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>.
+
+## Third-party files
+
+- [jsPDF](https://github.com/parallax/jsPDF) and [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable) in `vendor/` (MIT).
+- [Outfit](https://github.com/Outfitio/Outfit-Fonts) typeface in `assets/fonts/` (SIL Open Font License, see `assets/fonts/OFL.txt`).
