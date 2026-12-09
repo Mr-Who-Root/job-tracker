@@ -9,9 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <script src="js/theme.js?v=6"></script>
+  <script src="js/theme.js?v=7"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=6">
+  <link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -133,11 +133,12 @@
           <ol class="help-list">
             <li>Select the date the work was done.</li>
             <li>Under <strong>Add an entry</strong>, type the <strong>Company name</strong>. Companies you have used before appear in a list under the box as you type; press one to fill it in. The small arrow at the end of the box shows all of them.</li>
-            <li>Choose the <strong>Type</strong> of work from the drop-down: <strong>Post</strong>, <strong>Reel</strong>, <strong>Carousel</strong> or <strong>UGC Video</strong>.</li>
+            <li>Press the <strong>Type</strong> box and choose <strong>Post</strong>, <strong>Reel</strong>, <strong>Carousel</strong> or <strong>UGC Video</strong> from the list. If the work is something else, type your own type instead, for example Story.</li>
             <li>Type a <strong>Description</strong> of what was done. It can run over several lines.</li>
             <li>Press <strong>Save entry</strong>. The entry appears below, and the form clears so you can add the next one.</li>
           </ol>
           <p>Only the company name is required. Repeat for every piece of work that day; the number beside the date keeps count. The company list appears once you have saved at least one entry.</p>
+          <p>A type you typed yourself is remembered: it is offered in the list from then on, after the four standard ones. Capital letters do not matter, so typing “reel” is saved as “Reel”.</p>
           <p class="help-tip">Entries are stored the moment you save them. While typing a description, <span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span> (<span class="keys"><kbd>⌘</kbd> + <kbd>Enter</kbd></span> on a Mac) saves without reaching for the button.</p>
         </div>
         <div class="help-shots">
@@ -145,6 +146,11 @@
             <img class="shot-light" src="assets/help/add-entry-light.png" width="358" height="601" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, the type Carousel and a description.">
             <img class="shot-dark" src="assets/help/add-entry-dark.png" width="358" height="601" loading="lazy" alt="The selected date above the Add an entry form, filled in with a company name, the type Carousel and a description.">
             <figcaption>Company, type and description, then Save entry.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img class="shot-light" src="assets/help/type-list-light.png" width="320" height="266" loading="lazy" alt="The Type box pressed, with a list underneath offering Post, Reel, Carousel and UGC Video.">
+            <img class="shot-dark" src="assets/help/type-list-dark.png" width="320" height="266" loading="lazy" alt="The Type box pressed, with a list underneath offering Post, Reel, Carousel and UGC Video.">
+            <figcaption>Pick a type from the list, or type your own.</figcaption>
           </figure>
           <figure class="shot">
             <img class="shot-light" src="assets/help/suggest-light.png" width="320" height="180" loading="lazy" alt="The Company name box with the letter U typed and a list underneath offering Umbrella Corp and Blue Harbor Café.">
@@ -244,7 +250,7 @@
           <ul class="help-options">
             <li><strong>Entries</strong> is how many entries were logged that month.</li>
             <li><strong>Days</strong> is how many different days have at least one entry.</li>
-            <li><strong>Post</strong>, <strong>Reel</strong>, <strong>Carousel</strong> and <strong>UGC Video</strong> count the entries of each type.</li>
+            <li><strong>Post</strong>, <strong>Reel</strong>, <strong>Carousel</strong> and <strong>UGC Video</strong> count the entries of each type. A type you added yourself gets its own tile in any month where it was used.</li>
           </ul>
           <h4>The company chart</h4>
           <ol class="help-list">
@@ -313,9 +319,10 @@
           <ul class="help-options">
             <li>Your name and designation.</li>
             <li>The date or period and the number of entries.</li>
+            <li><strong>Entries by type</strong>: a row of counts for Post, Reel, Carousel, UGC Video and any type of your own used in that period.</li>
             <li>A table of every entry with its company and the columns you ticked. For more than one day the table is grouped under each date, and days with no entries are left out.</li>
           </ul>
-          <p class="help-tip">Your column choices are remembered, and they only change the PDF: nothing is removed from your entries. <strong>Share</strong> only appears on phones and browsers that can share files. If the buttons are greyed out, there are no entries in the chosen period yet.</p>
+          <p class="help-tip">Unticking <strong>Type</strong> also leaves out the Entries by type counts. Your column choices are remembered, and they only change the PDF: nothing is removed from your entries. <strong>Share</strong> only appears on phones and browsers that can share files. If the buttons are greyed out, there are no entries in the chosen period yet.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
@@ -329,7 +336,7 @@
             <figcaption>Yesterday needs no date; Description is unticked here.</figcaption>
           </figure>
           <figure class="shot shot-paper">
-            <img src="assets/help/report.png" width="1131" height="900" loading="lazy" alt="Top of a weekly PDF report: a dark header reading Weekly Report; who prepared it, the period and the number of entries; then a table of entries grouped by date with company, type and description columns.">
+            <img src="assets/help/report.png" width="1131" height="900" loading="lazy" alt="Top of a weekly PDF report: a dark header reading Weekly Report; who prepared it, the period and the number of entries; a row of counts by type; then a table of entries grouped by date with company, type and description columns.">
             <figcaption>The top of a weekly report with both columns.</figcaption>
           </figure>
         </div>
@@ -444,6 +451,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
-  <script src="js/pwa.js?v=6"></script>
+  <script src="js/pwa.js?v=7"></script>
 </body>
 </html>

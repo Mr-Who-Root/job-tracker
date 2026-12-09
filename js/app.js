@@ -6,12 +6,13 @@
   const VIEW_KEY = 'jobTracker:view';
   const PDF_FIELDS_KEY = 'jobTracker:pdfFields';
   const PDF_FIELDS = ['type', 'description'];
+  // The types always on offer. Anything else typed into the Type box is remembered alongside them.
   const TYPES = ['Post', 'Reel', 'Carousel', 'UGC Video'];
-  const LIMITS = { name: 80, designation: 80, company: 120, description: 2000 };
+  const LIMITS = { name: 80, designation: 80, company: 120, type: 40, description: 2000 };
   const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
   const MAX_HITS = 60;
   const TOP_COMPANIES = 8;
-  const MAX_SUGGESTIONS = 8;
+  const MAX_SUGGESTIONS = { company: 8, type: 24 };
   const YEARS_PER_PAGE = 12;
   const MIN_YEAR = 1900;
   const MAX_YEAR = 2199;
@@ -74,7 +75,7 @@
     return text.replace(/\r\n?/g, '\n').trim().slice(0, max);
   }
 
-  const cleanType = (value) => (TYPES.indexOf(value) !== -1 ? value : '');
+  const cleanType = (value) => cleanText(value, LIMITS.type).replace(/\n/g, ' ');
 
   const emptyState = () => ({ profile: { name: '', designation: '' }, entries: {} });
 
@@ -427,30 +428,21 @@
 
   // ---- Selected day -------------------------------------------------------
 
-  function fillTypes(select, value) {
-    const options = [el('option', { value: '', text: 'Select a type' })];
-    TYPES.forEach((type) => options.push(el('option', { value: type, text: type })));
-    select.replaceChildren.apply(select, options);
-    select.value = cleanType(value);
-  }
-
   const entryFlags = (entry) => (entry.id === ui.newId ? ' is-new' : '') + (entry.id === ui.highlightId ? ' is-found' : '');
 
   // The edit form, shared by the card and the list view.
   function entryForm(entry) {
     const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off' });
     company.value = entry.company;
-    const type = el('select', { name: 'type' });
-    fillTypes(type, entry.type);
-    const typeWrap = el('span', { class: 'select', html: ICONS.chevron });
-    typeWrap.insertBefore(type, typeWrap.firstChild);
+    const type = el('input', { type: 'text', name: 'type', maxlength: LIMITS.type, autocomplete: 'off', placeholder: 'Select or type' });
+    type.value = entry.type;
     const description = el('textarea', { name: 'description', rows: '3', maxlength: LIMITS.description });
     description.value = entry.description;
 
     return el('form', { class: 'entry-edit', novalidate: '' }, [
       el('div', { class: 'entry-top' }, [
-        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), attachSuggest(company)]),
-        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Type' }), typeWrap])
+        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), attachSuggest(company, 'company')]),
+        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Type' }), attachSuggest(type, 'type')])
       ]),
       el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
       el('p', { class: 'field-error', role: 'alert', hidden: '' }),
@@ -577,7 +569,7 @@
     showError(errorNode, '');
     return {
       company: company,
-      type: cleanType(fields.type.value),
+      type: canonicalType(fields.type.value),
       description: cleanText(fields.description.value, LIMITS.description)
     };
   }
@@ -741,6 +733,7 @@
       profile: state.profile,
       days: collectDays(range.from, range.to),
       fields: Object.assign({}, ui.pdfFields),
+      typeOrder: TYPES,
       generatedAt: new Date()
     };
     try {
@@ -847,46 +840,61 @@
     $('search').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
-  // ---- Company suggestions ------------------------------------------------
+  // ---- Suggestions for the company and type boxes ------------------------
 
-  // Company names already used, most recent first.
-  let companies = [];
+  // Companies already used (most recent first), and the standard types followed by any others used.
+  const suggestions = { company: [], type: TYPES.slice() };
   let suggestCount = 0;
 
   function renderSuggestions() {
-    const seen = new Map();
+    const used = { company: new Map(), type: new Map() };
+    TYPES.forEach((type) => used.type.set(type.toLowerCase(), type));
     Object.keys(state.entries).sort().reverse().forEach((key) => {
       state.entries[key].slice().reverse().forEach((entry) => {
-        const id = entry.company.toLowerCase();
-        if (!seen.has(id)) seen.set(id, entry.company);
+        Object.keys(used).forEach((field) => {
+          const id = entry[field] && entry[field].toLowerCase();
+          if (id && !used[field].has(id)) used[field].set(id, entry[field]);
+        });
       });
     });
-    companies = Array.from(seen.values());
-    document.querySelectorAll('.suggest-toggle').forEach((button) => {
-      button.hidden = !companies.length;
-      button.parentNode.classList.toggle('has-toggle', companies.length > 0);
+    Object.keys(used).forEach((field) => {
+      suggestions[field] = Array.from(used[field].values());
+      document.querySelectorAll('.suggest-toggle[data-field="' + field + '"]').forEach((button) => {
+        button.hidden = !suggestions[field].length;
+        button.parentNode.classList.toggle('has-toggle', suggestions[field].length > 0);
+      });
     });
   }
 
+  // "reel" becomes "Reel": a type already known keeps the spelling it was first given.
+  function canonicalType(value) {
+    const typed = cleanType(value);
+    const known = suggestions.type.find((type) => type.toLowerCase() === typed.toLowerCase());
+    return known || typed;
+  }
+
   // Names containing what has been typed (those starting with it first), minus an exact match.
-  function suggestionsFor(text) {
+  function suggestionsFor(field, text) {
     const typed = text.trim().toLowerCase();
-    const found = companies.filter((value) => {
+    const found = suggestions[field].filter((value) => {
       const lower = value.toLowerCase();
       return lower !== typed && (!typed || lower.includes(typed));
     });
     if (typed) found.sort((a, b) => (a.toLowerCase().startsWith(typed) ? 0 : 1) - (b.toLowerCase().startsWith(typed) ? 0 : 1));
-    return found.slice(0, MAX_SUGGESTIONS);
+    return found.slice(0, MAX_SUGGESTIONS[field]);
   }
 
-  // Turns a company box into one with a drop-down list of earlier companies. Returns the wrapper element.
-  function attachSuggest(input) {
+  // Turns a text box into one with a drop-down list of choices that still accepts anything typed.
+  // The type box behaves like a menu and opens when pressed; the company box opens as you type.
+  function attachSuggest(input, field) {
+    const opensOnPress = field === 'type';
+    const what = field === 'type' ? 'types' : 'earlier companies';
     const listId = 'suggest-' + (++suggestCount);
     const wrap = el('span', { class: 'suggest' });
-    const list = el('span', { class: 'suggest-list', role: 'listbox', id: listId, 'aria-label': 'Earlier companies', hidden: '' });
-    const toggle = el('button', { type: 'button', class: 'suggest-toggle', tabindex: '-1', 'aria-label': 'Show earlier companies', html: ICONS.chevron });
-    toggle.hidden = !companies.length;
-    wrap.classList.toggle('has-toggle', companies.length > 0);
+    const list = el('span', { class: 'suggest-list', role: 'listbox', id: listId, 'aria-label': field === 'type' ? 'Types' : 'Earlier companies', hidden: '' });
+    const toggle = el('button', { type: 'button', class: 'suggest-toggle', tabindex: '-1', 'data-field': field, 'aria-label': 'Show ' + what, html: ICONS.chevron });
+    toggle.hidden = !suggestions[field].length;
+    wrap.classList.toggle('has-toggle', suggestions[field].length > 0);
     if (input.parentNode) input.parentNode.insertBefore(wrap, input);
     wrap.appendChild(input);
     wrap.appendChild(toggle);
@@ -918,8 +926,8 @@
       input.removeAttribute('aria-activedescendant');
     };
     const open = (everything) => {
-      items = suggestionsFor(input.value);
-      if (!items.length && everything) items = suggestionsFor('');
+      items = suggestionsFor(field, input.value);
+      if (!items.length && everything) items = suggestionsFor(field, '');
       if (!items.length) return close();
       list.replaceChildren.apply(list, items.map((value, i) =>
         el('span', { class: 'suggest-option', role: 'option', id: listId + '-' + i, 'data-index': String(i), text: value })));
@@ -933,15 +941,21 @@
       close();
     };
 
-    // Typing narrows the list; an empty box shows nothing until the arrow is pressed.
+    // Typing narrows the list, and closes it once nothing else matches so it never sits over the
+    // Save button. An empty company box shows nothing until its arrow is pressed.
     input.addEventListener('input', () => {
       if (input.value.trim()) open(false);
+      else if (opensOnPress) open(true);
       else close();
     });
+    if (opensOnPress) {
+      input.addEventListener('focus', () => open(true));
+      input.addEventListener('click', () => { if (list.hidden) open(true); });
+    }
     input.addEventListener('blur', close);
     input.addEventListener('keydown', (event) => {
       if (list.hidden) {
-        if (event.key === 'ArrowDown' && companies.length) {
+        if (event.key === 'ArrowDown' && suggestions[field].length) {
           event.preventDefault();
           open(true);
           if (!list.hidden) { active = 0; mark(); }
@@ -957,7 +971,7 @@
         active = active <= 0 ? items.length - 1 : active - 1;
         mark();
       } else if (event.key === 'Enter' && active >= 0) {
-        event.preventDefault(); // pick the name instead of saving the form
+        event.preventDefault(); // pick the choice instead of saving the form
         choose(active);
       } else if (event.key === 'Escape') {
         event.preventDefault();
@@ -971,9 +985,10 @@
     });
     toggle.addEventListener('click', (event) => {
       event.preventDefault();
+      const wasOpen = !list.hidden;
       input.focus();
-      if (list.hidden) open(true);
-      else close();
+      if (wasOpen) close();
+      else open(true);
     });
     list.addEventListener('click', (event) => {
       const option = event.target.closest('.suggest-option');
@@ -1007,7 +1022,9 @@
     });
 
     $('summaryMonth').textContent = MONTHS[ui.viewMonth] + ' ' + ui.viewYear;
-    const tiles = [['Entries', entries], ['Days', days]].concat(TYPES.map((type) => [type, byType[type] || 0]));
+    const others = Object.keys(byType).filter((type) => TYPES.indexOf(type) === -1)
+      .sort((a, b) => byType[b] - byType[a] || a.localeCompare(b));
+    const tiles = [['Entries', entries], ['Days', days]].concat(TYPES.concat(others).map((type) => [type, byType[type] || 0]));
     $('summaryStats').replaceChildren.apply($('summaryStats'), tiles.map((tile) =>
       el('div', { class: 'stat' }, [el('dt', { text: tile[0] }), el('dd', { text: String(tile[1]) })])));
 
@@ -1247,8 +1264,8 @@
     selectDate(addDays(button.getAttribute('data-key'), steps[event.key]), { focus: true });
   });
 
-  fillTypes($('typeInput'), '');
-  attachSuggest($('companyInput'));
+  attachSuggest($('companyInput'), 'company');
+  attachSuggest($('typeInput'), 'type');
   $('addForm').addEventListener('submit', addEntry);
   $('entries').addEventListener('click', onEntriesClick);
   $('entries').addEventListener('submit', onEntriesSubmit);

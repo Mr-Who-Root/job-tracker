@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=6"></script>
+  <script src="js/theme.js?v=7"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=6">
+  <link rel="stylesheet" href="css/styles.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -170,10 +170,7 @@
               </label>
               <label class="field">
                 <span class="field-label">Type</span>
-                <span class="select">
-                  <select id="typeInput" name="type"><option value="">Select a type</option></select>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                </span>
+                <input id="typeInput" name="type" type="text" maxlength="40" autocomplete="off" placeholder="Select or type">
               </label>
             </div>
             <label class="field">
@@ -315,8 +312,8 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
-  <script src="js/pwa.js?v=6"></script>
+  <script src="js/pdf.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
+  <script src="js/pwa.js?v=7"></script>
 </body>
 </html>

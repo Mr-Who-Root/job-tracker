@@ -91,7 +91,8 @@
    * lib:    { jsPDF, autoTable? }
    * report: { kind, from, to, profile: {name, designation}, generatedAt,
    *           days: [{date, entries: [{company, type, description}]}],
-   *           fields?: {type, description} — set one to false to leave that column out }
+   *           fields?: {type, description} — set one to false to leave that column out,
+   *           typeOrder?: [type, ...] — types always listed in the summary, in this order }
    */
   function buildReport(lib, report) {
     var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -182,6 +183,50 @@
     doc.setLineWidth(0.3);
     doc.line(MARGIN, 75, right, 75);
 
+    // ---- Entries by type ----------------------------------------------------
+    // A row of small tiles counting the entries of each type in the period. It follows the
+    // Type column: leave that out and the summary goes with it.
+    var tableTop = 81;
+    if (show.type && total) {
+      var counts = {};
+      days.forEach(function (d) {
+        d.entries.forEach(function (entry) {
+          var type = safe(entry.type).trim();
+          if (type) counts[type] = (counts[type] || 0) + 1;
+        });
+      });
+      var listed = (report.typeOrder || []).map(function (type) { return safe(type).trim(); }).filter(Boolean);
+      var extra = Object.keys(counts).filter(function (type) { return listed.indexOf(type) === -1; })
+        .sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+      var types = listed.concat(extra);
+
+      if (types.length) {
+        var PER_ROW = 6;
+        var GAP = 3;
+        var TILE_W = (PAGE_W - 2 * MARGIN - GAP * (PER_ROW - 1)) / PER_ROW;
+        var TILE_H = 13;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor.apply(doc, MUTED);
+        doc.text('ENTRIES BY TYPE', MARGIN, 82, { charSpace: 0.6 });
+        types.forEach(function (type, i) {
+          var x = MARGIN + (i % PER_ROW) * (TILE_W + GAP);
+          var y = 85 + Math.floor(i / PER_ROW) * (TILE_H + GAP);
+          doc.setFillColor.apply(doc, CREAM);
+          doc.roundedRect(x, y, TILE_W, TILE_H, 1.6, 1.6, 'F');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor.apply(doc, MUTED);
+          doc.text(fitLine(doc, type.toUpperCase(), TILE_W - 6), x + 3, y + 4.8);
+          doc.setFontSize(12);
+          doc.setTextColor.apply(doc, INK);
+          doc.text(String(counts[type] || 0), x + 3, y + 10.4);
+        });
+        var rows = Math.ceil(types.length / PER_ROW);
+        tableTop = 85 + rows * TILE_H + (rows - 1) * GAP + 6;
+      }
+    }
+
     // ---- Table ------------------------------------------------------------
     // One table per day so a date heading is never left alone at the foot of a page.
     // The column header bar and page chrome are drawn afterwards, once the page count is known.
@@ -195,7 +240,7 @@
 
     var PAD = { top: 3.2, right: 3, bottom: 3.2, left: 3 };
     var HEAD_H = 9.4;
-    var FIRST_TOP = 81;
+    var FIRST_TOP = tableTop;
     var NEXT_TOP = 22;
     var BOTTOM = 20;
     var LINE_H = (10 * 1.15) / (72 / 25.4);
