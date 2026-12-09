@@ -5,16 +5,16 @@
   const STORAGE_KEY = 'jobTracker:v1';
   const VIEW_KEY = 'jobTracker:view';
   const PDF_FIELDS_KEY = 'jobTracker:pdfFields';
-  const PDF_FIELDS = ['description', 'contact', 'hours', 'status'];
-  const LIMITS = { name: 80, designation: 80, company: 120, description: 2000, contact: 80 };
-  const MAX_HOURS = 24;
+  const PDF_FIELDS = ['type', 'description'];
+  const TYPES = ['Post', 'Reel', 'Carousel', 'UGC Video'];
+  const LIMITS = { name: 80, designation: 80, company: 120, description: 2000 };
+  const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
   const MAX_HITS = 60;
-  const TOP_COMPANIES = 6;
+  const TOP_COMPANIES = 8;
   const MAX_SUGGESTIONS = 8;
   const YEARS_PER_PAGE = 12;
   const MIN_YEAR = 1900;
   const MAX_YEAR = 2199;
-  const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -29,15 +29,12 @@
   const ICONS = {
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>',
-    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>',
-    user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.900 7 5.5"/></svg>',
-    clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>'
   };
 
   const $ = (id) => document.getElementById(id);
   const pdf = window.JobTrackerPDF;
+  const reducedMotion = () => Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ---- Dates --------------------------------------------------------------
 
@@ -77,15 +74,7 @@
     return text.replace(/\r\n?/g, '\n').trim().slice(0, max);
   }
 
-  // '' or null -> null (not recorded); a number in range -> rounded; anything else -> undefined (invalid).
-  function cleanHours(value) {
-    if (value === '' || value == null) return null;
-    const n = typeof value === 'number' ? value : Number(String(value).trim().replace(',', '.'));
-    if (!Number.isFinite(n) || n < 0 || n > MAX_HOURS) return undefined;
-    return n === 0 ? null : Math.round(n * 100) / 100;
-  }
-
-  const formatHours = (n) => String(Math.round(n * 100) / 100);
+  const cleanType = (value) => (TYPES.indexOf(value) !== -1 ? value : '');
 
   const emptyState = () => ({ profile: { name: '', designation: '' }, entries: {} });
 
@@ -115,16 +104,21 @@
           seen.add(id);
           const createdAt = Number.isFinite(item.createdAt) ? item.createdAt : Date.now();
           const updatedAt = Number.isFinite(item.updatedAt) ? item.updatedAt : createdAt;
-          list.push({
+          const entry = {
             id: id,
             company: company || 'Untitled',
             description: description,
-            contact: cleanText(item.contact, LIMITS.contact).replace(/\n/g, ' '),
-            hours: cleanHours(item.hours) || null,
-            status: item.status === 'pending' ? 'pending' : 'done',
+            type: cleanType(item.type),
             createdAt: createdAt,
             updatedAt: updatedAt
-          });
+          };
+          // Contact, hours and status came from an earlier version. They are no longer shown,
+          // but what was recorded is kept in the data rather than silently thrown away.
+          const contact = cleanText(item.contact, 80).replace(/\n/g, ' ');
+          if (contact) entry.contact = contact;
+          if (Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 24) entry.hours = item.hours;
+          if (item.status === 'pending') entry.status = 'pending';
+          list.push(entry);
         });
         if (list.length) out.entries[key] = list;
       });
@@ -196,11 +190,12 @@
     highlightId: null,
     editingProfile: false,
     exportMode: 'day',
-    measure: 'entries',
     view: loadView(),
     pdfFields: loadPdfFields(),
     pickingYear: false,
-    yearPage: 0
+    yearPage: 0,
+    chartOpen: false,
+    page: null
   };
   let pendingImport = null;
 
@@ -239,6 +234,30 @@
   function showError(node, message) {
     node.textContent = message || '';
     node.hidden = !message;
+  }
+
+  // ---- Pages: the tracker and the settings --------------------------------
+
+  // Settings is its own page inside the app, reached at #settings so the back button works.
+  function showPage(moveFocus) {
+    const page = location.hash === '#settings' ? 'settings' : 'home';
+    if (page === ui.page) return;
+    ui.page = page;
+    $('homeView').hidden = page !== 'home';
+    $('settingsView').hidden = page !== 'settings';
+    document.title = page === 'settings' ? 'Settings · Job Tracker' : 'Job Tracker';
+    const link = $('settingsLink');
+    if (page === 'settings') link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    if (!moveFocus) return;
+    window.scrollTo(0, 0);
+    if (page === 'settings') $('settingsTitle').focus({ preventScroll: true });
+    else link.focus({ preventScroll: true });
+  }
+
+  function goHome() {
+    if (location.hash === '#settings') location.hash = '';
+    showPage(false);
   }
 
   // ---- Profile ------------------------------------------------------------
@@ -349,15 +368,14 @@
     const nodes = [];
     for (let year = start; year < start + YEARS_PER_PAGE; year++) {
       const selected = year === ui.viewYear;
-      const button = el('button', {
+      nodes.push(el('button', {
         type: 'button',
         class: 'cal-year-option' + (selected ? ' is-selected' : '') + (year === thisYear ? ' is-today' : '') + (used.has(year) ? ' has-entries' : ''),
         'data-year': String(year),
         'aria-pressed': String(selected),
         'aria-label': year + (used.has(year) ? ', has entries' : ''),
         text: String(year)
-      });
-      nodes.push(button);
+      }));
     }
     $('yearsGrid').replaceChildren.apply($('yearsGrid'), nodes);
   }
@@ -403,30 +421,17 @@
   function revealDay() {
     const form = $('addForm').getBoundingClientRect();
     if (form.top < window.innerHeight - 120) return;
-    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const top = $('day').getBoundingClientRect().top + window.scrollY - document.querySelector('.topbar').offsetHeight - 12;
-    window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' });
+    window.scrollTo({ top: top, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   // ---- Selected day -------------------------------------------------------
 
-  function tag(icon, text) {
-    const node = el('span', { class: 'tag', html: icon });
-    node.appendChild(el('span', { text: text }));
-    return node;
-  }
-
-  function statusButton(entry) {
-    const pending = entry.status === 'pending';
-    const button = el('button', {
-      type: 'button',
-      class: 'tag tag-status' + (pending ? ' is-pending' : ''),
-      'data-action': 'toggle-status',
-      'aria-label': 'Status: ' + (pending ? 'pending' : 'done') + '. Mark ' + entry.company + ' as ' + (pending ? 'done' : 'pending'),
-      html: pending ? ICONS.circle : ICONS.check
-    });
-    button.appendChild(el('span', { text: pending ? 'Pending' : 'Done' }));
-    return button;
+  function fillTypes(select, value) {
+    const options = [el('option', { value: '', text: 'Select a type' })];
+    TYPES.forEach((type) => options.push(el('option', { value: type, text: type })));
+    select.replaceChildren.apply(select, options);
+    select.value = cleanType(value);
   }
 
   const entryFlags = (entry) => (entry.id === ui.newId ? ' is-new' : '') + (entry.id === ui.highlightId ? ' is-found' : '');
@@ -435,29 +440,19 @@
   function entryForm(entry) {
     const company = el('input', { type: 'text', name: 'company', maxlength: LIMITS.company, autocomplete: 'off' });
     company.value = entry.company;
+    const type = el('select', { name: 'type' });
+    fillTypes(type, entry.type);
+    const typeWrap = el('span', { class: 'select', html: ICONS.chevron });
+    typeWrap.insertBefore(type, typeWrap.firstChild);
     const description = el('textarea', { name: 'description', rows: '3', maxlength: LIMITS.description });
     description.value = entry.description;
-    const contact = el('input', { type: 'text', name: 'contact', maxlength: LIMITS.contact, autocomplete: 'off', placeholder: 'Optional' });
-    contact.value = entry.contact;
-    const hours = el('input', { type: 'number', name: 'hours', inputmode: 'decimal', min: '0', max: String(MAX_HOURS), step: '0.25', placeholder: '0' });
-    hours.value = entry.hours == null ? '' : String(entry.hours);
-    const radio = (value, label) => {
-      const input = el('input', { type: 'radio', name: 'status', value: value });
-      input.checked = entry.status === value;
-      return el('label', {}, [input, el('span', { text: label })]);
-    };
 
     return el('form', { class: 'entry-edit', novalidate: '' }, [
-      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), attachSuggest(company, 'company')]),
-      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
-      el('div', { class: 'entry-extra' }, [
-        el('label', { class: 'field field-contact' }, [el('span', { class: 'field-label', text: 'Contact person' }), attachSuggest(contact, 'contact')]),
-        el('label', { class: 'field field-hours' }, [el('span', { class: 'field-label', text: 'Hours' }), hours]),
-        el('fieldset', { class: 'field field-status' }, [
-          el('legend', { class: 'field-label', text: 'Status' }),
-          el('div', { class: 'segmented segmented-2' }, [radio('done', 'Done'), radio('pending', 'Pending')])
-        ])
+      el('div', { class: 'entry-top' }, [
+        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Company name' }), attachSuggest(company)]),
+        el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Type' }), typeWrap])
       ]),
+      el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Description' }), description]),
       el('p', { class: 'field-error', role: 'alert', hidden: '' }),
       el('div', { class: 'entry-actions' }, [
         chip('Cancel', { 'data-action': 'cancel-edit' }),
@@ -474,12 +469,8 @@
       el('h3', { class: 'entry-company', text: entry.company }),
       el('span', { class: 'entry-index', text: pad(index + 1), 'aria-hidden': 'true' })
     ]);
+    const type = entry.type ? el('div', { class: 'entry-meta' }, [el('span', { class: 'tag', text: entry.type })]) : null;
     const description = entry.description ? el('p', { class: 'entry-desc', text: entry.description }) : null;
-    const meta = el('div', { class: 'entry-meta' }, [
-      statusButton(entry),
-      entry.contact ? tag(ICONS.user, entry.contact) : null,
-      entry.hours != null ? tag(ICONS.clock, formatHours(entry.hours) + ' h') : null
-    ]);
 
     let actions;
     if (ui.confirmDeleteId === entry.id) {
@@ -494,11 +485,11 @@
         chip('Delete', { 'data-action': 'delete', 'aria-label': 'Delete ' + entry.company }, ICONS.trash)
       ]);
     }
-    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, description, meta, actions]);
+    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, type, description, actions]);
   }
 
   // ---- List (table) view
-  const TABLE_COLUMNS = ['#', 'Company', 'Description', 'Contact', 'Hours', 'Status'];
+  const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description'];
 
   function entryRow(entry, index) {
     if (entry.id === ui.editingId) {
@@ -523,10 +514,8 @@
     return el('tr', { class: 'entry-row' + entryFlags(entry), 'data-id': entry.id }, [
       el('td', { class: 'cell-index', text: pad(index + 1) }),
       el('th', { class: 'cell-company', scope: 'row', text: entry.company }),
+      el('td', { class: 'cell-type' }, [entry.type ? document.createTextNode(entry.type) : dash()]),
       el('td', { class: 'cell-desc' }, [entry.description ? document.createTextNode(entry.description) : dash()]),
-      el('td', { class: 'cell-contact' }, [entry.contact ? document.createTextNode(entry.contact) : dash()]),
-      el('td', { class: 'cell-hours' }, [entry.hours != null ? document.createTextNode(formatHours(entry.hours)) : dash()]),
-      el('td', { class: 'cell-status' }, [statusButton(entry)]),
       el('td', { class: 'cell-actions' }, [el('div', { class: 'row-actions' }, actions)])
     ]);
   }
@@ -549,11 +538,8 @@
     $('dayMonth').replaceChildren(document.createTextNode(MONTHS[d.getMonth()] + ' '), el('small', { text: String(d.getFullYear()) }));
 
     const list = state.entries[ui.selected] || [];
-    const hours = list.reduce((sum, entry) => sum + (entry.hours || 0), 0);
     $('dayCount').textContent = list.length;
     $('dayCountLabel').textContent = list.length === 1 ? 'entry' : 'entries';
-    $('dayHours').textContent = formatHours(hours) + ' h logged';
-    $('dayHours').hidden = !hours;
     $('emptyState').hidden = list.length > 0;
     $('entriesHead').hidden = !list.length;
     document.querySelector('input[name="view"][value="' + ui.view + '"]').checked = true;
@@ -588,19 +574,11 @@
       fields.company.focus();
       return null;
     }
-    const hours = fields.hours.validity && fields.hours.validity.badInput ? undefined : cleanHours(fields.hours.value);
-    if (hours === undefined) {
-      showError(errorNode, 'Hours must be a number from 0 to ' + MAX_HOURS + '.');
-      fields.hours.focus();
-      return null;
-    }
     showError(errorNode, '');
     return {
       company: company,
-      description: cleanText(fields.description.value, LIMITS.description),
-      contact: cleanText(fields.contact.value, LIMITS.contact).replace(/\n/g, ' '),
-      hours: hours,
-      status: fields.status.value === 'pending' ? 'pending' : 'done'
+      type: cleanType(fields.type.value),
+      description: cleanText(fields.description.value, LIMITS.description)
     };
   }
 
@@ -628,15 +606,7 @@
     ui.newId = null;
     ui.highlightId = null;
 
-    if (action === 'toggle-status') {
-      const entry = (state.entries[ui.selected] || []).find((item) => item.id === id);
-      if (!entry) return;
-      entry.status = entry.status === 'pending' ? 'done' : 'pending';
-      entry.updatedAt = Date.now();
-      entriesChanged();
-      focusEntry(id, '[data-action="toggle-status"]');
-      toast(entry.status === 'pending' ? 'Marked as pending' : 'Marked as done');
-    } else if (action === 'edit') {
+    if (action === 'edit') {
       ui.editingId = id;
       ui.confirmDeleteId = null;
       renderDay();
@@ -681,8 +651,13 @@
 
   // ---- PDF export ---------------------------------------------------------
 
+  // Day, week and month are worked out from the chosen date; yesterday is always the day before today.
   function getRange() {
     const selected = parseKey(ui.selected);
+    if (ui.exportMode === 'yesterday') {
+      const yesterday = addDays(todayKey(), -1);
+      return { kind: 'day', from: yesterday, to: yesterday };
+    }
     if (ui.exportMode === 'week') {
       const start = addDays(ui.selected, -selected.getDay());
       return { kind: 'week', from: start, to: addDays(start, 6) };
@@ -711,9 +686,14 @@
   }
 
   function renderExport() {
+    document.querySelector('input[name="range"][value="' + ui.exportMode + '"]').checked = true;
     document.querySelectorAll('input[name="pdfField"]').forEach((box) => { box.checked = ui.pdfFields[box.value] !== false; });
+
     const custom = ui.exportMode === 'custom';
+    const dated = ui.exportMode === 'day' || ui.exportMode === 'week' || ui.exportMode === 'month';
     $('customRange').hidden = !custom;
+    $('exportDateField').hidden = !dated;
+    $('exportDate').value = ui.selected;
     if (custom && !$('customFrom').value && !$('customTo').value) {
       const d = parseKey(ui.selected);
       $('customFrom').value = toKey(new Date(d.getFullYear(), d.getMonth(), 1));
@@ -731,13 +711,11 @@
     }
     const days = collectDays(range.from, range.to);
     const total = days.reduce((n, day) => n + day.entries.length, 0);
-    const hours = days.reduce((n, day) => n + day.entries.reduce((sum, entry) => sum + (entry.hours || 0), 0), 0);
     const prefix = range.kind === 'week' ? 'Week of ' : '';
     $('rangeLabel').textContent = prefix + pdf.periodLabel(range.kind, range.from, range.to);
     if (!total) $('rangeCount').textContent = 'No entries in this range yet';
     else if (range.from === range.to) $('rangeCount').textContent = plural(total, 'entry', 'entries');
     else $('rangeCount').textContent = plural(total, 'entry', 'entries') + ' on ' + plural(days.length, 'day', 'days');
-    if (total && hours && ui.pdfFields.hours) $('rangeCount').textContent += ' · ' + formatHours(hours) + ' h';
     button.disabled = !total;
     $('sharePdf').disabled = !total;
   }
@@ -747,6 +725,7 @@
     const range = getRange();
     if (!range) return null;
     if (!state.profile.name) {
+      goHome();
       openProfileEditor();
       toast('Add your name first — it goes on the report.', true);
       return null;
@@ -811,7 +790,7 @@
     if (!terms.length) return hits;
     Object.keys(state.entries).sort().reverse().forEach((key) => {
       state.entries[key].forEach((entry) => {
-        const text = [entry.company, entry.description, entry.contact, entry.status].join('\n').toLowerCase();
+        const text = [entry.company, entry.type, entry.description].join('\n').toLowerCase();
         if (terms.every((term) => text.includes(term))) hits.push({ key: key, entry: entry });
       });
     });
@@ -832,10 +811,8 @@
       $('searchCount').textContent = 'No entries match “' + query + '”.';
     } else {
       const days = new Set(hits.map((hit) => hit.key)).size;
-      const hours = hits.reduce((sum, hit) => sum + (hit.entry.hours || 0), 0);
       $('searchCount').textContent =
         plural(hits.length, 'entry', 'entries') + ' on ' + plural(days, 'day', 'days') +
-        (hours ? ' · ' + formatHours(hours) + ' h' : '') +
         (hits.length > MAX_HITS ? ' · showing the newest ' + MAX_HITS : '');
     }
 
@@ -843,13 +820,10 @@
       const entry = hit.entry;
       const d = parseKey(hit.key);
       const date = WEEKDAYS[d.getDay()].slice(0, 3) + ', ' + pdf.shortDate(hit.key);
-      const meta = [entry.contact, entry.hours != null ? formatHours(entry.hours) + ' h' : '', entry.status === 'pending' ? 'Pending' : '']
-        .filter(Boolean).join(' · ');
       const button = el('button', { type: 'button', class: 'search-hit', 'data-key': hit.key, 'data-id': entry.id }, [
-        el('span', { class: 'hit-date', text: date }),
+        el('span', { class: 'hit-date', text: date + (entry.type ? ' · ' + entry.type : '') }),
         el('span', { class: 'hit-company', text: entry.company }),
-        entry.description ? el('span', { class: 'hit-desc', text: entry.description }) : null,
-        meta ? el('span', { class: 'hit-meta', text: meta }) : null
+        entry.description ? el('span', { class: 'hit-desc', text: entry.description }) : null
       ]);
       return el('li', {}, [button]);
     });
@@ -862,8 +836,7 @@
     renderDay();
     const card = $('entries').querySelector('[data-id="' + CSS.escape(id) + '"]');
     if (!card) return;
-    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    card.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    card.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
     const edit = card.querySelector('[data-action="edit"]');
     if (edit) edit.focus({ preventScroll: true });
   }
@@ -871,37 +844,34 @@
   function searchFor(text) {
     $('searchInput').value = text;
     renderSearch();
-    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    $('search').scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    $('search').scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
-  // ---- Suggestions --------------------------------------------------------
+  // ---- Company suggestions ------------------------------------------------
 
-  // Company and contact names already used, most recent first.
-  const suggestions = { company: [], contact: [] };
+  // Company names already used, most recent first.
+  let companies = [];
   let suggestCount = 0;
 
   function renderSuggestions() {
-    Object.keys(suggestions).forEach((field) => {
-      const seen = new Map();
-      Object.keys(state.entries).sort().reverse().forEach((key) => {
-        state.entries[key].slice().reverse().forEach((entry) => {
-          const id = entry[field] && entry[field].toLowerCase();
-          if (id && !seen.has(id)) seen.set(id, entry[field]);
-        });
+    const seen = new Map();
+    Object.keys(state.entries).sort().reverse().forEach((key) => {
+      state.entries[key].slice().reverse().forEach((entry) => {
+        const id = entry.company.toLowerCase();
+        if (!seen.has(id)) seen.set(id, entry.company);
       });
-      suggestions[field] = Array.from(seen.values());
-      document.querySelectorAll('.suggest-toggle[data-field="' + field + '"]').forEach((button) => {
-        button.hidden = !suggestions[field].length;
-        button.parentNode.classList.toggle('has-toggle', suggestions[field].length > 0);
-      });
+    });
+    companies = Array.from(seen.values());
+    document.querySelectorAll('.suggest-toggle').forEach((button) => {
+      button.hidden = !companies.length;
+      button.parentNode.classList.toggle('has-toggle', companies.length > 0);
     });
   }
 
   // Names containing what has been typed (those starting with it first), minus an exact match.
-  function suggestionsFor(field, text) {
+  function suggestionsFor(text) {
     const typed = text.trim().toLowerCase();
-    const found = suggestions[field].filter((value) => {
+    const found = companies.filter((value) => {
       const lower = value.toLowerCase();
       return lower !== typed && (!typed || lower.includes(typed));
     });
@@ -909,15 +879,14 @@
     return found.slice(0, MAX_SUGGESTIONS);
   }
 
-  // Turns a text box into one with a drop-down list of earlier values. Returns the wrapper element.
-  function attachSuggest(input, field) {
-    const what = field === 'company' ? 'companies' : 'contacts';
+  // Turns a company box into one with a drop-down list of earlier companies. Returns the wrapper element.
+  function attachSuggest(input) {
     const listId = 'suggest-' + (++suggestCount);
     const wrap = el('span', { class: 'suggest' });
-    const list = el('span', { class: 'suggest-list', role: 'listbox', id: listId, 'aria-label': 'Earlier ' + what, hidden: '' });
-    const toggle = el('button', { type: 'button', class: 'suggest-toggle', tabindex: '-1', 'data-field': field, 'aria-label': 'Show earlier ' + what, html: ICONS.chevron });
-    toggle.hidden = !suggestions[field].length;
-    wrap.classList.toggle('has-toggle', suggestions[field].length > 0);
+    const list = el('span', { class: 'suggest-list', role: 'listbox', id: listId, 'aria-label': 'Earlier companies', hidden: '' });
+    const toggle = el('button', { type: 'button', class: 'suggest-toggle', tabindex: '-1', 'aria-label': 'Show earlier companies', html: ICONS.chevron });
+    toggle.hidden = !companies.length;
+    wrap.classList.toggle('has-toggle', companies.length > 0);
     if (input.parentNode) input.parentNode.insertBefore(wrap, input);
     wrap.appendChild(input);
     wrap.appendChild(toggle);
@@ -949,8 +918,8 @@
       input.removeAttribute('aria-activedescendant');
     };
     const open = (everything) => {
-      items = suggestionsFor(field, input.value);
-      if (!items.length && everything) items = suggestionsFor(field, '');
+      items = suggestionsFor(input.value);
+      if (!items.length && everything) items = suggestionsFor('');
       if (!items.length) return close();
       list.replaceChildren.apply(list, items.map((value, i) =>
         el('span', { class: 'suggest-option', role: 'option', id: listId + '-' + i, 'data-index': String(i), text: value })));
@@ -972,7 +941,7 @@
     input.addEventListener('blur', close);
     input.addEventListener('keydown', (event) => {
       if (list.hidden) {
-        if (event.key === 'ArrowDown' && suggestions[field].length) {
+        if (event.key === 'ArrowDown' && companies.length) {
           event.preventDefault();
           open(true);
           if (!list.hidden) { active = 0; mark(); }
@@ -1016,78 +985,63 @@
     return wrap;
   }
 
-  // ---- Monthly summary ----------------------------------------------------
+  // ---- Monthly summary bar ------------------------------------------------
 
   function renderSummary() {
     const prefix = ui.viewYear + '-' + pad(ui.viewMonth + 1) + '-';
-    const companies = new Map();
+    const byCompany = new Map();
+    const byType = {};
     let entries = 0;
-    let hours = 0;
-    let pending = 0;
     let days = 0;
     Object.keys(state.entries).forEach((key) => {
       if (!key.startsWith(prefix) || !state.entries[key].length) return;
       days++;
       state.entries[key].forEach((entry) => {
         entries++;
-        hours += entry.hours || 0;
-        if (entry.status === 'pending') pending++;
+        if (entry.type) byType[entry.type] = (byType[entry.type] || 0) + 1;
         const id = entry.company.toLowerCase();
-        const row = companies.get(id) || { name: entry.company, entries: 0, hours: 0 };
+        const row = byCompany.get(id) || { name: entry.company, entries: 0 };
         row.entries++;
-        row.hours += entry.hours || 0;
-        companies.set(id, row);
+        byCompany.set(id, row);
       });
     });
 
     $('summaryMonth').textContent = MONTHS[ui.viewMonth] + ' ' + ui.viewYear;
-    $('statEntries').textContent = entries;
-    $('statHours').textContent = hours ? formatHours(hours) : '—';
-    $('statPending').textContent = pending;
-    $('statDays').textContent = days;
-    $('summaryChart').hidden = !entries;
-    $('summaryEmpty').hidden = entries > 0;
+    const tiles = [['Entries', entries], ['Days', days]].concat(TYPES.map((type) => [type, byType[type] || 0]));
+    $('summaryStats').replaceChildren.apply($('summaryStats'), tiles.map((tile) =>
+      el('div', { class: 'stat' }, [el('dt', { text: tile[0] }), el('dd', { text: String(tile[1]) })])));
 
-    // Hours can only be charted when some were recorded this month.
-    const measure = hours ? ui.measure : 'entries';
-    document.querySelector('input[name="measure"][value="hours"]').disabled = !hours;
-    document.querySelector('input[name="measure"][value="' + measure + '"]').checked = true;
+    const open = ui.chartOpen && entries > 0;
+    $('summaryToggle').disabled = !entries;
+    $('summaryToggle').setAttribute('aria-expanded', String(open));
+    $('summaryChart').hidden = !open;
+    if (!open) return;
 
-    const rows = Array.from(companies.values())
-      .sort((a, b) => b[measure] - a[measure] || b.hours - a.hours || b.entries - a.entries || a.name.localeCompare(b.name));
+    const rows = Array.from(byCompany.values()).sort((a, b) => b.entries - a.entries || a.name.localeCompare(b.name));
     const shown = rows.slice(0, TOP_COMPANIES);
     const rest = rows.slice(TOP_COMPANIES);
     if (rest.length) {
       shown.push({
         name: 'Other (' + plural(rest.length, 'company', 'companies') + ')',
         entries: rest.reduce((n, row) => n + row.entries, 0),
-        hours: rest.reduce((n, row) => n + row.hours, 0),
         other: true
       });
     }
-    const max = shown.reduce((n, row) => Math.max(n, row[measure]), 0) || 1;
+    const max = shown.reduce((n, row) => Math.max(n, row.entries), 0) || 1;
 
     const nodes = shown.map((row) => {
-      const entriesText = plural(row.entries, 'entry', 'entries');
-      const hoursText = row.hours ? formatHours(row.hours) + ' h' : '';
       const fill = el('span', { class: 'bar-fill' });
-      fill.style.setProperty('--v', (row[measure] / max).toFixed(4));
+      fill.style.setProperty('--v', (row.entries / max).toFixed(4));
       const parts = [
-        el('span', { class: 'bar-top' }, [
-          el('span', { class: 'bar-label', text: row.name }),
-          el('span', { class: 'bar-other', text: measure === 'hours' ? entriesText : hoursText })
-        ]),
-        el('span', { class: 'bar-track' }, [
-          fill,
-          el('span', { class: 'bar-value', text: measure === 'hours' ? (hoursText || '0 h') : String(row.entries) })
-        ])
+        el('span', { class: 'bar-label', text: row.name }),
+        el('span', { class: 'bar-track' }, [fill, el('span', { class: 'bar-value', text: String(row.entries) })])
       ];
       if (row.other) return el('li', {}, [el('div', { class: 'bar-row' }, parts)]);
       return el('li', {}, [el('button', {
         type: 'button',
         class: 'bar-row',
         'data-company': row.name,
-        'aria-label': row.name + ': ' + entriesText + (hoursText ? ', ' + formatHours(row.hours) + ' hours' : '') + '. Search for these entries.'
+        'aria-label': row.name + ': ' + plural(row.entries, 'entry', 'entries') + '. Search for these entries.'
       }, parts)]);
     });
     $('summaryBars').replaceChildren.apply($('summaryBars'), nodes);
@@ -1224,6 +1178,8 @@
     renderSuggestions();
   }
 
+  window.addEventListener('hashchange', () => showPage(true));
+
   $('editProfile').addEventListener('click', openProfileEditor);
   $('cancelProfile').addEventListener('click', () => {
     ui.editingProfile = false;
@@ -1245,6 +1201,15 @@
     renderProfile();
     renderBackup();
     toast('Profile saved');
+  });
+
+  $('summaryToggle').addEventListener('click', () => {
+    ui.chartOpen = !ui.chartOpen;
+    renderSummary();
+  });
+  $('summaryBars').addEventListener('click', (event) => {
+    const row = event.target.closest('button.bar-row');
+    if (row) searchFor(row.getAttribute('data-company'));
   });
 
   $('calPrev').addEventListener('click', () => shiftMonth(-1));
@@ -1282,8 +1247,8 @@
     selectDate(addDays(button.getAttribute('data-key'), steps[event.key]), { focus: true });
   });
 
-  attachSuggest($('companyInput'), 'company');
-  attachSuggest($('contactInput'), 'contact');
+  fillTypes($('typeInput'), '');
+  attachSuggest($('companyInput'));
   $('addForm').addEventListener('submit', addEntry);
   $('entries').addEventListener('click', onEntriesClick);
   $('entries').addEventListener('submit', onEntriesSubmit);
@@ -1301,25 +1266,14 @@
       event.target.form.requestSubmit();
     }
   });
-
-  document.querySelectorAll('input[name="range"]').forEach((radio) => {
+  document.querySelectorAll('input[name="view"]').forEach((radio) => {
     radio.addEventListener('change', () => {
-      ui.exportMode = radio.value;
-      renderExport();
+      ui.view = radio.value === 'list' ? 'list' : 'cards';
+      try { localStorage.setItem(VIEW_KEY, ui.view); } catch (err) { /* applies for this visit */ }
+      ui.newId = null;
+      renderDay();
     });
   });
-  $('customFrom').addEventListener('input', renderExport);
-  $('customTo').addEventListener('input', renderExport);
-  document.querySelectorAll('input[name="pdfField"]').forEach((box) => {
-    box.addEventListener('change', () => {
-      ui.pdfFields[box.value] = box.checked;
-      try { localStorage.setItem(PDF_FIELDS_KEY, JSON.stringify(ui.pdfFields)); } catch (err) { /* applies for this visit */ }
-      renderExport();
-    });
-  });
-  $('downloadPdf').addEventListener('click', downloadPdf);
-  $('sharePdf').hidden = !canShareFiles();
-  $('sharePdf').addEventListener('click', sharePdf);
 
   $('searchInput').addEventListener('input', renderSearch);
   $('searchInput').addEventListener('keydown', (event) => {
@@ -1339,25 +1293,28 @@
     if (hit) openHit(hit.getAttribute('data-key'), hit.getAttribute('data-id'));
   });
 
-  document.querySelectorAll('input[name="view"]').forEach((radio) => {
+  document.querySelectorAll('input[name="range"]').forEach((radio) => {
     radio.addEventListener('change', () => {
-      ui.view = radio.value === 'list' ? 'list' : 'cards';
-      try { localStorage.setItem(VIEW_KEY, ui.view); } catch (err) { /* applies for this visit */ }
-      ui.newId = null;
-      renderDay();
+      ui.exportMode = radio.value;
+      renderExport();
     });
   });
-
-  document.querySelectorAll('input[name="measure"]').forEach((radio) => {
-    radio.addEventListener('change', () => {
-      ui.measure = radio.value;
-      renderSummary();
+  $('exportDate').addEventListener('change', () => {
+    if (isDateKey($('exportDate').value)) selectDate($('exportDate').value);
+    else renderExport();
+  });
+  $('customFrom').addEventListener('input', renderExport);
+  $('customTo').addEventListener('input', renderExport);
+  document.querySelectorAll('input[name="pdfField"]').forEach((box) => {
+    box.addEventListener('change', () => {
+      ui.pdfFields[box.value] = box.checked;
+      try { localStorage.setItem(PDF_FIELDS_KEY, JSON.stringify(ui.pdfFields)); } catch (err) { /* applies for this visit */ }
+      renderExport();
     });
   });
-  $('summaryBars').addEventListener('click', (event) => {
-    const row = event.target.closest('button.bar-row');
-    if (row) searchFor(row.getAttribute('data-company'));
-  });
+  $('downloadPdf').addEventListener('click', downloadPdf);
+  $('sharePdf').hidden = !canShareFiles();
+  $('sharePdf').addEventListener('click', sharePdf);
 
   $('exportJson').addEventListener('click', exportJson);
   $('importJson').addEventListener('click', () => $('importFile').click());
@@ -1382,8 +1339,10 @@
     if (document.hidden) return;
     renderCalendar();
     if (!ui.editingId) renderDay();
+    renderExport(); // "yesterday" moves on at midnight
     if (!$('profileView').hidden) $('greetingText').textContent = greeting();
   });
 
   renderAll();
+  showPage(false);
 })();

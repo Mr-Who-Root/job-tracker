@@ -1,4 +1,4 @@
-/* Job Tracker — offline support and the "Install the app" button. */
+/* Job Tracker — offline support and the "Install the app" section in Settings. */
 (function () {
   'use strict';
 
@@ -9,31 +9,46 @@
     });
   }
 
-  // Browsers that can install the app announce it with this event; the panel stays hidden everywhere else.
+  var button = document.getElementById('installButton');
+  var hint = document.getElementById('installHint');
+  var done = document.getElementById('installDone');
+  if (!button) return; // pages without the install section only need the service worker
+
+  // Browsers that can install the app announce it with an event; others install from their own menu.
   var installPrompt = null;
-  var panel = function () { return document.getElementById('installPanel'); };
+  var installed = false;
+
+  function isInstalled() {
+    return installed || navigator.standalone === true ||
+      Boolean(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  }
+
+  function refresh() {
+    var standalone = isInstalled();
+    button.hidden = standalone || !installPrompt;
+    hint.hidden = standalone || Boolean(installPrompt);
+    done.hidden = !standalone;
+  }
 
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     installPrompt = event;
-    if (panel()) panel().hidden = false;
+    refresh();
   });
 
   window.addEventListener('appinstalled', function () {
     installPrompt = null;
-    if (panel()) panel().hidden = true;
+    installed = true;
+    refresh();
   });
 
-  var button = document.getElementById('installButton');
-  if (button) {
-    button.addEventListener('click', function () {
-      if (!installPrompt) return;
-      var prompt = installPrompt;
-      installPrompt = null; // a prompt can only be used once
-      prompt.prompt();
-      Promise.resolve(prompt.userChoice).then(function () {
-        if (panel()) panel().hidden = true;
-      });
-    });
-  }
+  button.addEventListener('click', function () {
+    if (!installPrompt) return;
+    var prompt = installPrompt;
+    installPrompt = null; // a prompt can only be used once
+    prompt.prompt();
+    Promise.resolve(prompt.userChoice).then(refresh);
+  });
+
+  refresh();
 })();

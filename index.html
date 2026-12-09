@@ -11,278 +11,290 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=5"></script>
+  <script src="js/theme.js?v=6"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <a class="brand" href="#" aria-label="Job Tracker home">
         <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
           <rect width="32" height="32" rx="9" fill="currentColor"/>
           <path class="brand-check" d="M9.5 16.5l4.5 4.5 8.5-9.5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
         <h1>Job Tracker</h1>
-      </div>
-      <div class="topbar-actions">
-      <a class="help-link" href="help.html" aria-label="How to use Job Tracker">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.8v.2"/></svg>
-        <span>How to use</span>
       </a>
-      <button class="theme-switch" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
-        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
-        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-        <span class="theme-knob" aria-hidden="true"></span>
-      </button>
+      <div class="topbar-actions">
+        <a class="help-link" id="settingsLink" href="#settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" stroke-width="2.6" stroke-linecap="butt" stroke-dasharray="3.4 3.354"/><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/></svg>
+          <span>Settings</span>
+        </a>
+        <a class="help-link" href="help.html" aria-label="How to use Job Tracker">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 16.8v.2"/></svg>
+          <span>How to use</span>
+        </a>
+        <button class="theme-switch" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+          <span class="theme-knob" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
 
   <main class="shell">
-    <!-- Profile -->
-    <section class="profile" aria-label="Your profile">
-      <div class="profile-view" id="profileView" hidden>
-        <div class="profile-text">
-          <p class="greeting"><span id="greetingText">Good Morning</span>, <strong id="profileName"></strong></p>
-          <p class="designation" id="profileDesignation"></p>
-        </div>
-        <button class="btn btn-sm" id="editProfile" type="button">Edit</button>
-        <div class="avatar" id="avatar" aria-hidden="true"></div>
-      </div>
-
-      <form class="profile-form" id="profileForm" hidden novalidate>
-        <h2 id="profileFormTitle">Set up your profile</h2>
-        <p class="form-hint">Your name and designation appear on every PDF report.</p>
-        <div class="profile-fields">
-          <label class="field">
-            <span class="field-label">Name</span>
-            <input id="nameInput" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
-          </label>
-          <label class="field">
-            <span class="field-label">Designation</span>
-            <input id="designationInput" name="designation" type="text" maxlength="80" autocomplete="organization-title" placeholder="CEO, Sales Manager…">
-          </label>
-        </div>
-        <p class="field-error" id="profileError" role="alert" hidden></p>
-        <div class="form-actions">
-          <button class="btn" id="cancelProfile" type="button" hidden>Cancel</button>
-          <button class="btn btn-primary" type="submit">Save profile</button>
-        </div>
-      </form>
-    </section>
-
-    <div class="layout">
-      <!-- Search -->
-      <section class="search" id="search" aria-label="Search entries">
-        <div class="search-box">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search entries" aria-label="Search entries" aria-controls="searchResults">
-          <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
-        </div>
-        <div class="search-results" id="searchResults" hidden>
-          <p class="search-count" id="searchCount" aria-live="polite"></p>
-          <ol class="search-list" id="searchList"></ol>
-        </div>
-      </section>
-
-      <!-- Calendar -->
-      <section class="calendar" id="calendar" aria-label="Calendar">
-        <div class="cal-top">
-          <button class="cal-year" id="calYear" type="button" aria-expanded="false" aria-controls="calYears" aria-label="Change year"><span id="calYearText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-          <button class="cal-today" id="calToday" type="button">Today</button>
-        </div>
-        <div class="cal-nav">
-          <button class="cal-adjacent" id="calPrevLabel" type="button" tabindex="-1" aria-hidden="true"></button>
-          <button class="cal-arrow" id="calPrev" type="button" aria-label="Previous month">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-          </button>
-          <h2 class="cal-month" id="calMonth" aria-live="polite"></h2>
-          <button class="cal-arrow" id="calNext" type="button" aria-label="Next month">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-          </button>
-          <button class="cal-adjacent" id="calNextLabel" type="button" tabindex="-1" aria-hidden="true"></button>
-        </div>
-        <div class="cal-weekdays" aria-hidden="true">
-          <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
-        </div>
-        <div class="cal-grid" id="calGrid"></div>
-        <div class="cal-years" id="calYears" hidden>
-          <div class="cal-years-nav">
-            <button class="cal-arrow" id="yearsPrev" type="button" aria-label="Earlier years">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-            </button>
-            <p class="cal-years-range" id="yearsRange" aria-live="polite"></p>
-            <button class="cal-arrow" id="yearsNext" type="button" aria-label="Later years">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-            </button>
+    <!-- ===== The tracker ===== -->
+    <div id="homeView">
+      <!-- Profile -->
+      <section class="profile" aria-label="Your profile">
+        <div class="profile-view" id="profileView" hidden>
+          <div class="profile-text">
+            <p class="greeting"><span id="greetingText">Good Morning</span>, <strong id="profileName"></strong></p>
+            <p class="designation" id="profileDesignation"></p>
           </div>
-          <div class="cal-years-grid" id="yearsGrid"></div>
+          <button class="btn btn-sm" id="editProfile" type="button">Edit</button>
+          <div class="avatar" id="avatar" aria-hidden="true"></div>
         </div>
-      </section>
 
-      <!-- Selected day -->
-      <section class="day" id="day" aria-labelledby="dayTitle">
-        <header class="day-head">
-          <div class="day-date">
-            <p class="day-weekday" id="dayWeekday"></p>
-            <h2 class="day-title" id="dayTitle">
-              <span class="day-num" id="dayNum"></span>
-              <span class="day-month" id="dayMonth"></span>
-            </h2>
-          </div>
-          <div class="day-stat">
-            <span class="day-count" id="dayCount">0</span>
-            <span class="day-count-label" id="dayCountLabel">entries</span>
-            <span class="day-hours" id="dayHours" hidden></span>
-          </div>
-        </header>
-
-        <form class="entry-form" id="addForm" novalidate>
-          <h3 class="entry-form-title">Add an entry</h3>
-          <label class="field">
-            <span class="field-label">Company name</span>
-            <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who did you work with?">
-          </label>
-          <label class="field">
-            <span class="field-label">Description</span>
-            <textarea id="descriptionInput" name="description" rows="3" maxlength="2000" placeholder="What was done?"></textarea>
-          </label>
-          <div class="entry-extra">
-            <label class="field field-contact">
-              <span class="field-label">Contact person</span>
-              <input id="contactInput" name="contact" type="text" maxlength="80" autocomplete="off" placeholder="Optional">
+        <form class="profile-form" id="profileForm" hidden novalidate>
+          <h2 id="profileFormTitle">Set up your profile</h2>
+          <p class="form-hint">Your name and designation appear on every PDF report.</p>
+          <div class="profile-fields">
+            <label class="field">
+              <span class="field-label">Name</span>
+              <input id="nameInput" name="name" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
             </label>
-            <label class="field field-hours">
-              <span class="field-label">Hours</span>
-              <input id="hoursInput" name="hours" type="number" inputmode="decimal" min="0" max="24" step="0.25" placeholder="0">
+            <label class="field">
+              <span class="field-label">Designation</span>
+              <input id="designationInput" name="designation" type="text" maxlength="80" autocomplete="organization-title" placeholder="CEO, Sales Manager…">
             </label>
-            <fieldset class="field field-status">
-              <legend class="field-label">Status</legend>
-              <div class="segmented segmented-2">
-                <label><input type="radio" name="status" value="done" checked><span>Done</span></label>
-                <label><input type="radio" name="status" value="pending"><span>Pending</span></label>
-              </div>
-            </fieldset>
           </div>
-          <p class="field-error" id="addError" role="alert" hidden></p>
+          <p class="field-error" id="profileError" role="alert" hidden></p>
           <div class="form-actions">
-            <button class="btn btn-primary" type="submit">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-              Save entry
-            </button>
+            <button class="btn" id="cancelProfile" type="button" hidden>Cancel</button>
+            <button class="btn btn-primary" type="submit">Save profile</button>
           </div>
         </form>
-
-        <div class="entries-head" id="entriesHead" hidden>
-          <h3 id="entriesTitle">Entries</h3>
-          <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
-            <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
-            <label><input type="radio" name="view" value="list"><span>List</span></label>
-          </div>
-        </div>
-        <div id="entries"></div>
-        <p class="empty" id="emptyState" hidden>Nothing logged for this day yet. Add your first entry above.</p>
       </section>
 
-      <!-- Monthly summary -->
-      <section class="panel summary" aria-labelledby="summaryTitle">
-        <h2 id="summaryTitle">Monthly summary</h2>
-        <p class="panel-sub" id="summaryMonth"></p>
-        <dl class="stats">
-          <div class="stat"><dt>Entries</dt><dd id="statEntries">0</dd></div>
-          <div class="stat"><dt>Hours</dt><dd id="statHours">0</dd></div>
-          <div class="stat"><dt>Pending</dt><dd id="statPending">0</dd></div>
-          <div class="stat"><dt>Days</dt><dd id="statDays">0</dd></div>
-        </dl>
-        <div class="chart" id="summaryChart">
-          <div class="chart-head">
-            <h3 id="chartTitle">By company</h3>
-            <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Measure bars by">
-              <label><input type="radio" name="measure" value="entries" checked><span>Entries</span></label>
-              <label><input type="radio" name="measure" value="hours"><span>Hours</span></label>
+      <!-- Monthly summary bar -->
+      <section class="summary-bar" aria-labelledby="summaryTitle">
+        <div class="summary-head">
+          <p class="summary-eyebrow" id="summaryTitle">Monthly summary</p>
+          <p class="summary-month" id="summaryMonth"></p>
+        </div>
+        <dl class="stats" id="summaryStats"></dl>
+        <button class="summary-toggle" id="summaryToggle" type="button" aria-expanded="false" aria-controls="summaryChart">
+          By company
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="chart" id="summaryChart" hidden>
+          <ol class="bars" id="summaryBars" aria-label="Entries by company this month"></ol>
+        </div>
+      </section>
+
+      <div class="layout">
+        <!-- Search -->
+        <section class="search" id="search" aria-label="Search entries">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+            <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" placeholder="Search entries" aria-label="Search entries" aria-controls="searchResults">
+            <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>
+          <div class="search-results" id="searchResults" hidden>
+            <p class="search-count" id="searchCount" aria-live="polite"></p>
+            <ol class="search-list" id="searchList"></ol>
+          </div>
+        </section>
+
+        <!-- Calendar -->
+        <section class="calendar" id="calendar" aria-label="Calendar">
+          <div class="cal-top">
+            <button class="cal-year" id="calYear" type="button" aria-expanded="false" aria-controls="calYears" aria-label="Change year"><span id="calYearText"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <button class="cal-today" id="calToday" type="button">Today</button>
+          </div>
+          <div class="cal-nav">
+            <button class="cal-adjacent" id="calPrevLabel" type="button" tabindex="-1" aria-hidden="true"></button>
+            <button class="cal-arrow" id="calPrev" type="button" aria-label="Previous month">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <h2 class="cal-month" id="calMonth" aria-live="polite"></h2>
+            <button class="cal-arrow" id="calNext" type="button" aria-label="Next month">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <button class="cal-adjacent" id="calNextLabel" type="button" tabindex="-1" aria-hidden="true"></button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-years" id="calYears" hidden>
+            <div class="cal-years-nav">
+              <button class="cal-arrow" id="yearsPrev" type="button" aria-label="Earlier years">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+              </button>
+              <p class="cal-years-range" id="yearsRange" aria-live="polite"></p>
+              <button class="cal-arrow" id="yearsNext" type="button" aria-label="Later years">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+            <div class="cal-years-grid" id="yearsGrid"></div>
+          </div>
+        </section>
+
+        <!-- Selected day -->
+        <section class="day" id="day" aria-labelledby="dayTitle">
+          <header class="day-head">
+            <div class="day-date">
+              <p class="day-weekday" id="dayWeekday"></p>
+              <h2 class="day-title" id="dayTitle">
+                <span class="day-num" id="dayNum"></span>
+                <span class="day-month" id="dayMonth"></span>
+              </h2>
+            </div>
+            <div class="day-stat">
+              <span class="day-count" id="dayCount">0</span>
+              <span class="day-count-label" id="dayCountLabel">entries</span>
+            </div>
+          </header>
+
+          <form class="entry-form" id="addForm" novalidate>
+            <h3 class="entry-form-title">Add an entry</h3>
+            <div class="entry-top">
+              <label class="field">
+                <span class="field-label">Company name</span>
+                <input id="companyInput" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who did you work with?">
+              </label>
+              <label class="field">
+                <span class="field-label">Type</span>
+                <span class="select">
+                  <select id="typeInput" name="type"><option value="">Select a type</option></select>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </span>
+              </label>
+            </div>
+            <label class="field">
+              <span class="field-label">Description</span>
+              <textarea id="descriptionInput" name="description" rows="3" maxlength="2000" placeholder="What was done?"></textarea>
+            </label>
+            <p class="field-error" id="addError" role="alert" hidden></p>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Save entry
+              </button>
+            </div>
+          </form>
+
+          <div class="entries-head" id="entriesHead" hidden>
+            <h3 id="entriesTitle">Entries</h3>
+            <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
+              <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
+              <label><input type="radio" name="view" value="list"><span>List</span></label>
             </div>
           </div>
-          <ol class="bars" id="summaryBars" aria-labelledby="chartTitle"></ol>
-        </div>
-        <p class="summary-empty" id="summaryEmpty" hidden>No entries in this month yet.</p>
-      </section>
+          <div id="entries"></div>
+          <p class="empty" id="emptyState" hidden>Nothing logged for this day yet. Add your first entry above.</p>
+        </section>
+      </div>
+    </div>
 
-      <!-- PDF export -->
-      <section class="panel export" aria-labelledby="exportTitle">
-        <h2 id="exportTitle">Export PDF</h2>
-        <p class="panel-sub">A report with your name, designation and the entries as a table. Choose the period and the columns you need.</p>
-        <div class="segmented" role="radiogroup" aria-label="Report range">
-          <label><input type="radio" name="range" value="day" checked><span>Day</span></label>
-          <label><input type="radio" name="range" value="week"><span>Week</span></label>
-          <label><input type="radio" name="range" value="month"><span>Month</span></label>
-          <label><input type="radio" name="range" value="custom"><span>Custom</span></label>
-        </div>
-        <div class="custom-range" id="customRange" hidden>
-          <label class="field">
-            <span class="field-label">From</span>
-            <input id="customFrom" type="date">
+    <!-- ===== Settings ===== -->
+    <div id="settingsView" hidden>
+      <div class="view-head">
+        <a class="btn btn-sm" href="#" id="settingsBack">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+          Back
+        </a>
+        <h2 id="settingsTitle" tabindex="-1">Settings</h2>
+      </div>
+
+      <div class="settings-grid">
+        <!-- PDF export -->
+        <section class="panel export" aria-labelledby="exportTitle">
+          <h2 id="exportTitle">Export PDF</h2>
+          <p class="panel-sub">A report with your name, designation and the entries as a table. Choose the period and the columns you need.</p>
+          <fieldset>
+            <legend class="field-label">Period</legend>
+            <div class="pills">
+              <label class="pill"><input type="radio" name="range" value="day" checked><span>Day</span></label>
+              <label class="pill"><input type="radio" name="range" value="yesterday"><span>Yesterday</span></label>
+              <label class="pill"><input type="radio" name="range" value="week"><span>Week</span></label>
+              <label class="pill"><input type="radio" name="range" value="month"><span>Month</span></label>
+              <label class="pill"><input type="radio" name="range" value="custom"><span>Custom</span></label>
+            </div>
+          </fieldset>
+          <label class="field" id="exportDateField">
+            <span class="field-label">Date</span>
+            <input id="exportDate" type="date">
           </label>
-          <label class="field">
-            <span class="field-label">To</span>
-            <input id="customTo" type="date">
-          </label>
-        </div>
-        <fieldset class="pdf-fields">
-          <legend class="field-label">Columns in the report</legend>
-          <div class="checks">
-            <label class="check"><input type="checkbox" name="pdfField" value="description" checked><span>Description</span></label>
-            <label class="check"><input type="checkbox" name="pdfField" value="contact" checked><span>Contact</span></label>
-            <label class="check"><input type="checkbox" name="pdfField" value="hours" checked><span>Hours</span></label>
-            <label class="check"><input type="checkbox" name="pdfField" value="status" checked><span>Status</span></label>
+          <div class="custom-range" id="customRange" hidden>
+            <label class="field">
+              <span class="field-label">From</span>
+              <input id="customFrom" type="date">
+            </label>
+            <label class="field">
+              <span class="field-label">To</span>
+              <input id="customTo" type="date">
+            </label>
           </div>
-          <p class="field-note">The company name is always included.</p>
-        </fieldset>
-        <div class="range-summary" aria-live="polite">
-          <p class="range-label" id="rangeLabel"></p>
-          <p class="range-count" id="rangeCount"></p>
-        </div>
-        <div class="export-actions">
-          <button class="btn btn-primary" id="downloadPdf" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
-            Download PDF
-          </button>
-          <button class="btn" id="sharePdf" type="button" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6"/></svg>
-            Share
-          </button>
-        </div>
-      </section>
+          <fieldset>
+            <legend class="field-label">Columns in the report</legend>
+            <div class="checks">
+              <label class="check"><input type="checkbox" name="pdfField" value="type" checked><span>Type</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="description" checked><span>Description</span></label>
+            </div>
+            <p class="field-note">The company name is always included.</p>
+          </fieldset>
+          <div class="range-summary" aria-live="polite">
+            <p class="range-label" id="rangeLabel"></p>
+            <p class="range-count" id="rangeCount"></p>
+          </div>
+          <div class="export-actions">
+            <button class="btn btn-primary" id="downloadPdf" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+              Download PDF
+            </button>
+            <button class="btn" id="sharePdf" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6"/></svg>
+              Share
+            </button>
+          </div>
+        </section>
 
-      <!-- JSON backup -->
-      <section class="panel backup" aria-labelledby="backupTitle">
-        <h2 id="backupTitle">Backup &amp; transfer</h2>
-        <p class="panel-sub">Everything is saved in this browser. Export a JSON file to move your data to another device, then import it there.</p>
-        <div class="backup-actions">
-          <button class="btn" id="exportJson" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
-            Export JSON
-          </button>
-          <button class="btn" id="importJson" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg>
-            Import JSON
-          </button>
-          <input id="importFile" type="file" accept="application/json,.json" hidden>
-        </div>
-        <p class="backup-stat" id="backupStat"></p>
-      </section>
+        <!-- JSON backup -->
+        <section class="panel backup" aria-labelledby="backupTitle">
+          <h2 id="backupTitle">Backup &amp; transfer</h2>
+          <p class="panel-sub">Everything is saved in this browser. Export a JSON file to move your data to another device, then import it there.</p>
+          <div class="backup-actions">
+            <button class="btn" id="exportJson" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+              Export JSON
+            </button>
+            <button class="btn" id="importJson" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg>
+              Import JSON
+            </button>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+          </div>
+          <p class="backup-stat" id="backupStat"></p>
+        </section>
 
-      <!-- Install -->
-      <section class="panel install" id="installPanel" aria-labelledby="installTitle" hidden>
-        <h2 id="installTitle">Install the app</h2>
-        <p class="panel-sub">Add Job Tracker to your home screen or desktop. It opens in its own window and works without an internet connection.</p>
-        <button class="btn btn-primary btn-block" id="installButton" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
-          Install Job Tracker
-        </button>
-      </section>
+        <!-- Install -->
+        <section class="panel install" id="installPanel" aria-labelledby="installTitle">
+          <h2 id="installTitle">Install the app</h2>
+          <p class="panel-sub">Add Job Tracker to your home screen or desktop. It opens in its own window and works without an internet connection.</p>
+          <button class="btn btn-primary btn-block" id="installButton" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+            Install Job Tracker
+          </button>
+          <p class="install-note" id="installHint">This browser installs apps from its own menu. On an iPhone or iPad, open the Share menu in Safari and choose Add to Home Screen. In Chrome or Edge on a computer, use the install icon in the address bar.</p>
+          <p class="install-note" id="installDone" hidden>Job Tracker is installed on this device.</p>
+        </section>
+      </div>
     </div>
   </main>
 
@@ -303,8 +315,8 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
-  <script src="js/pwa.js?v=5"></script>
+  <script src="js/pdf.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
+  <script src="js/pwa.js?v=6"></script>
 </body>
 </html>

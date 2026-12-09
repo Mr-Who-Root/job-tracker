@@ -9,12 +9,13 @@ It is a static site with no build step and no server: open `index.html`, or host
 ## Features
 
 - **Profile** — your name and designation, shown in the header and printed on every report.
-- **Calendar** — tap a date to see and add entries for that day; days with entries are marked with a dot.
-- **Entries** — company name, description, contact person, hours and a done/pending status, with save, edit and delete. Add as many per day as you need. Company and contact names you have used before are suggested as you type.
+- **Monthly summary bar** — at the top of the page: entries, days and a count per type for the month on screen, with an optional bar chart by company.
+- **Calendar** — tap a date to see and add entries for that day; days with entries are marked with a dot. Press the year to jump to another one.
+- **Entries** — company name, type (Post, Reel, Carousel or UGC Video) and description, with save, edit and delete. Add as many per day as you need. Companies you have used before are suggested as you type.
 - **Cards or list** — show a day's entries as coloured cards or as a table.
-- **Search** — find entries by company, description, contact or status across every date.
-- **Monthly summary** — entries, hours, pending work and days worked for the month on screen, with a bar chart by company.
-- **PDF export** — for the selected day, its week (Sunday–Saturday), its month, or a custom date range. Choose which columns to include (description, contact, hours, status). On devices that support it, the PDF can be shared straight to another app.
+- **Search** — find entries by company, type or description across every date.
+- **Settings page** — opened from the gear in the top bar (`#settings`). It holds PDF export, backup and install.
+- **PDF export** — for a chosen day, yesterday, a week (Sunday–Saturday), a month, or a custom date range. Choose whether to include the type and description columns. On devices that support it, the PDF can be shared straight to another app.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
 - **Installable and offline** — a web app manifest and service worker let it be installed to a phone or desktop and used without a connection.
 - **Light and dark mode** — follows the system setting until you use the switch in the top bar.
@@ -26,6 +27,8 @@ Everything is stored in the browser's `localStorage` on the device you are using
 
 ## Notes
 
+- The entry types are the `TYPES` list at the top of `js/app.js`.
+- Entries made with an earlier version may carry `contact`, `hours` and `status` values. The app no longer shows or edits them, but keeps them in storage and in JSON backups rather than deleting them.
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
 - To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>. Offline support needs `https` or `localhost`; it is not available when the page is opened straight from a file.
 - When adding a file the app needs offline, list it in `CORE` in `sw.js`.
