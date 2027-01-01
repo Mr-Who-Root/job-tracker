@@ -166,29 +166,42 @@
     return index - 1;
   }
 
-  async function firstSheetPath(read) {
-    var fallback = read.names.filter(function (name) { return /^xl\/worksheets\/[^/]+\.xml$/.test(name); }).sort()[0];
+  // The workbook's sheets (tabs) in their order, leaving out hidden ones: [{ name, path }].
+  // "active" is the one that was open when the file was saved, if the file says so.
+  async function listSheets(read) {
+    var fallback = read.names.filter(function (name) { return /^xl\/worksheets\/[^/]+\.xml$/.test(name); }).sort();
+    var plain = { list: fallback.map(function (path, i) { return { name: 'Sheet ' + (i + 1), path: path }; }), active: 0 };
     var workbook = await read('xl/workbook.xml');
     var rels = await read('xl/_rels/workbook.xml.rels');
-    if (!workbook || !rels) return fallback;
-    var sheet = tags(parseXml(workbook), 'sheet')[0];
-    if (!sheet) return fallback;
-    var id = sheet.getAttribute('r:id') || sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-    var rel = tags(parseXml(rels), 'Relationship').filter(function (node) { return node.getAttribute('Id') === id; })[0];
-    if (!rel) return fallback;
-    var target = rel.getAttribute('Target') || '';
-    var path = target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target;
-    return read.names.indexOf(path) === -1 ? fallback : path;
+    if (!workbook || !rels) return plain;
+    var book = parseXml(workbook);
+    var targets = {};
+    tags(parseXml(rels), 'Relationship').forEach(function (node) {
+      var target = node.getAttribute('Target') || '';
+      targets[node.getAttribute('Id')] = target.charAt(0) === '/' ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+    });
+    var activeIndex = Number((tags(book, 'workbookView')[0] || { getAttribute: function () { return 0; } }).getAttribute('activeTab')) || 0;
+    var list = [];
+    var active = 0;
+    tags(book, 'sheet').forEach(function (node, i) {
+      var id = node.getAttribute('r:id') || node.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      var path = targets[id];
+      if (!path || read.names.indexOf(path) === -1) return;
+      if (/hidden/i.test(node.getAttribute('state') || '')) return;
+      if (i === activeIndex) active = list.length;
+      list.push({ name: node.getAttribute('name') || 'Sheet ' + (i + 1), path: path });
+    });
+    return list.length ? { list: list, active: active } : plain;
   }
 
-  // Rows of the first sheet. Text comes back as strings and numbers as numbers; a date is a
-  // number too (Excel counts days), tagged with the workbook's starting year so it can be turned
-  // into a date later.
-  async function parseXlsx(buffer) {
+  // Every sheet of a workbook as rows: [{ name, rows }], in the workbook's order, with "active"
+  // the index of the sheet that was open when it was saved. Text comes back as strings and numbers
+  // as numbers; a date is a number too (Excel counts days), tagged with the workbook's starting
+  // year so it can be turned into a date later.
+  async function parseWorkbook(buffer) {
     var read = openZip(buffer);
-    var path = await firstSheetPath(read);
-    var sheetXml = path && await read(path);
-    if (!sheetXml) throw problem('That file is not an Excel workbook.');
+    var sheets = await listSheets(read);
+    if (!sheets.list.length) throw problem('That file is not an Excel workbook.');
 
     var strings = [];
     var sharedXml = await read('xl/sharedStrings.xml');
@@ -197,6 +210,26 @@
     var workbookXml = await read('xl/workbook.xml');
     var from1904 = Boolean(workbookXml && /<(?:\w+:)?workbookPr[^>]*date1904="(?:1|true)"/.test(workbookXml));
 
+    var result = [];
+    for (var i = 0; i < sheets.list.length; i++) {
+      var sheetXml = await read(sheets.list[i].path);
+      if (sheetXml === null) continue;
+      var rows = sheetRows(sheetXml, strings);
+      rows.from1904 = from1904;
+      result.push({ name: sheets.list[i].name, rows: rows });
+    }
+    if (!result.length) throw problem('That file is not an Excel workbook.');
+    result.active = Math.min(sheets.active, result.length - 1);
+    return result;
+  }
+
+  // The rows of the first sheet, or of the one opened last: kept for callers that want one sheet.
+  async function parseXlsx(buffer) {
+    var book = await parseWorkbook(buffer);
+    return book[book.active].rows;
+  }
+
+  function sheetRows(sheetXml, strings) {
     var rows = [];
     tags(parseXml(sheetXml), 'row').forEach(function (rowNode) {
       var row = [];
@@ -219,7 +252,6 @@
       for (var i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = '';
       rows.push(row);
     });
-    rows.from1904 = from1904;
     return rows;
   }
 
@@ -322,23 +354,62 @@
     return { items: items, blank: blank, undated: undated };
   }
 
-  // Reads a File the user picked and returns what extract() returns.
-  async function read(file) {
+  // Reads a File the user picked and returns what extract() returns, plus:
+  //   sheets: [{ name, count }] — every sheet of an Excel workbook and how many entries it has
+  //           (a CSV file is one sheet),
+  //   sheet:  the index of the sheet the entries come from.
+  // An Excel workbook can hold many sheets (tabs). Unless options.sheet names one, the entries come
+  // from the sheet that was open when the file was saved, or, if that one has none, from the first
+  // sheet that has some.
+  async function read(file, options) {
     var name = (file.name || '').toLowerCase();
-    var rows;
+    var wanted = options && typeof options.sheet === 'number' ? options.sheet : -1;
+    var book;
     if (/\.xlsx$/.test(name)) {
-      rows = await parseXlsx(await file.arrayBuffer());
+      book = await parseWorkbook(await file.arrayBuffer());
     } else if (/\.xls$/.test(name)) {
       throw problem('Old Excel files (.xls) cannot be read. Save the sheet as .xlsx or CSV and upload that.');
     } else if (/\.(csv|tsv|txt)$/.test(name)) {
-      rows = parseCsv(await file.text());
+      book = [{ name: file.name, rows: parseCsv(await file.text()) }];
+      book.active = 0;
     } else {
       throw problem('Choose a CSV or Excel (.xlsx) file.');
     }
-    return extract(rows);
+
+    var results = book.map(function (sheet) {
+      try {
+        return extract(sheet.rows);
+      } catch (err) {
+        if (!err || !err.friendly) throw err;
+        return err;
+      }
+    });
+    var works = function (i) { return !(results[i] instanceof Error) && results[i].items.length > 0; };
+    var pick = wanted;
+    if (pick < 0 || pick >= book.length) {
+      pick = book.active;
+      if (!works(pick)) {
+        for (var i = 0; i < book.length; i++) {
+          if (works(i)) {
+            pick = i;
+            break;
+          }
+        }
+      }
+    }
+    var chosen = results[pick];
+    if (chosen instanceof Error) {
+      if (book.length > 1) chosen.message = 'The sheet "' + book[pick].name + '" ' + chosen.message.replace(/^This sheet /, '');
+      throw chosen;
+    }
+    chosen.sheet = pick;
+    chosen.sheets = book.map(function (sheet, i) {
+      return { name: sheet.name, count: results[i] instanceof Error ? 0 : results[i].items.length };
+    });
+    return chosen;
   }
 
-  var api = { read: read, extract: extract, parseCsv: parseCsv, parseXlsx: parseXlsx };
+  var api = { read: read, extract: extract, parseCsv: parseCsv, parseXlsx: parseXlsx, parseWorkbook: parseWorkbook };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.JobTrackerSheet = api;
 })(typeof window !== 'undefined' ? window : this);

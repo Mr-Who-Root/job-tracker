@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=10"></script>
+  <script src="js/theme.js?v=12"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=10">
+  <link rel="stylesheet" href="css/styles.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -316,6 +316,16 @@
           <p class="install-note" id="installHint">This browser installs apps from its own menu. On an iPhone or iPad, open the Share menu in Safari and choose Add to Home Screen. In Chrome or Edge on a computer, use the install icon in the address bar.</p>
           <p class="install-note" id="installDone" hidden>Job Tracker is installed on this device.</p>
         </section>
+
+        <!-- Reset -->
+        <section class="panel reset" aria-labelledby="resetTitle">
+          <h2 id="resetTitle">Reset</h2>
+          <p class="panel-sub">Delete every entry, your name and designation, and your settings from this browser, and start again with an empty tracker.</p>
+          <button class="btn btn-danger btn-block" id="resetOpen" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+            Clear all data
+          </button>
+        </section>
       </div>
     </div>
   </main>
@@ -329,6 +339,22 @@
         <button class="btn btn-primary" value="merge">Merge with my data</button>
         <button class="btn btn-danger" value="replace">Replace my data</button>
         <button class="btn" value="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialog" id="resetDialog" aria-labelledby="resetDialogTitle">
+    <form method="dialog">
+      <h2 id="resetDialogTitle">Clear all data?</h2>
+      <p id="resetSummary"></p>
+      <p class="dialog-note">This cannot be undone. Download a backup first if you may need any of it again.</p>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-danger" value="reset">Delete everything</button>
+        <button class="btn" id="resetBackup" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+          Download a backup first
+        </button>
       </div>
     </form>
   </dialog>
@@ -368,6 +394,13 @@
       </div>
 
       <div class="upload-ready" id="uploadReady" hidden>
+        <div class="upload-sheet" id="uploadSheetField" hidden>
+          <label class="field">
+            <span class="field-label">Sheet</span>
+            <select id="uploadSheet" aria-describedby="uploadSheetNote"></select>
+          </label>
+          <p class="field-note" id="uploadSheetNote"></p>
+        </div>
         <label class="field">
           <span class="field-label">Company name</span>
           <input id="uploadCompany" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who is this sheet for?">
@@ -406,9 +439,9 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=10"></script>
-  <script src="js/sheet.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
-  <script src="js/pwa.js?v=10"></script>
+  <script src="js/pdf.js?v=12"></script>
+  <script src="js/sheet.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
+  <script src="js/pwa.js?v=12"></script>
 </body>
 </html>

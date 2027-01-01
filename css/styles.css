@@ -2256,6 +2256,12 @@ input.updt-input {
   margin-top: -4px;
 }
 
+.upload-sheet {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
 .upload-preview {
   max-height: 188px;
   overflow-y: auto;
@@ -3095,11 +3101,14 @@ fieldset > legend.field-label {
 
   .settings-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* The panels on the right sit one under the other; the last row takes what the export
+       panel on the left has to spare. */
+    grid-template-rows: auto auto 1fr;
     align-items: start;
   }
 
   .settings-grid .export {
-    grid-row: span 2;
+    grid-row: span 3;
   }
 
   .day-num {

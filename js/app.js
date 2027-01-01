@@ -1513,7 +1513,7 @@
   // The dialog moves through: pick (choose or drop a file) → reading → ready (name the company)
   // → adding → done. "run" changes whenever the dialog is reset, so work still in flight for an
   // earlier file knows to stop.
-  const upload = { stage: 'pick', items: [], run: 0, toast: '' };
+  const upload = { stage: 'pick', items: [], file: null, sheet: 0, sheets: [], run: 0, toast: '' };
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, reducedMotion() ? Math.min(ms, 150) : ms));
 
   function sparks(count) {
@@ -1538,6 +1538,7 @@
     $('fileRemove').hidden = stage !== 'ready';
     $('uploadClose').hidden = stage === 'adding' || stage === 'done';
     $('uploadCompany').disabled = stage === 'adding';
+    $('uploadSheet').disabled = stage === 'adding';
     $('uploadCancel').disabled = stage === 'adding';
     $('uploadSubmit').disabled = stage !== 'ready';
   }
@@ -1545,6 +1546,9 @@
   function resetUpload() {
     upload.run++;
     upload.items = [];
+    upload.file = null;
+    upload.sheets = [];
+    $('uploadSheetField').hidden = true;
     $('uploadFile').value = '';
     $('uploadCompany').value = '';
     $('uploadSubmit').textContent = 'Add entries';
@@ -1566,12 +1570,14 @@
     dialog.showModal();
   }
 
-  async function readUpload(file) {
+  // Reads a file, or another sheet of the same workbook when "sheetIndex" is given.
+  async function readUpload(file, sheetIndex) {
     if (!file || (upload.stage !== 'pick' && upload.stage !== 'ready')) return;
     const run = ++upload.run;
+    const switching = typeof sheetIndex === 'number';
     showError($('uploadError'), '');
     $('fileName').textContent = file.name;
-    $('fileMeta').textContent = 'Reading the file…';
+    $('fileMeta').textContent = switching ? 'Reading the sheet…' : 'Reading the file…';
     setUploadStage('reading');
 
     let found = null;
@@ -1581,7 +1587,7 @@
         message = 'That file is too large. Spreadsheets up to 10 MB can be uploaded.';
       } else {
         // The short pause lets the reading animation be seen; small files are read in an instant.
-        found = (await Promise.all([sheet.read(file), pause(750)]))[0];
+        found = (await Promise.all([sheet.read(file, switching ? { sheet: sheetIndex } : null), pause(switching ? 300 : 750)]))[0];
       }
     } catch (err) {
       if (!err || !err.friendly) console.error(err);
@@ -1596,10 +1602,36 @@
     })).filter((item) => item.type || item.description) : [];
     if (!message && !items.length) message = 'No entries were found in that file. A row needs a date, and a format or a title.';
     if (message) {
+      if (switching && upload.items.length) {
+        // The sheet chosen has nothing to add: stay on the one that was showing.
+        setUploadStage('ready');
+        $('uploadSheet').value = String(upload.sheet);
+        showError($('uploadError'), message);
+        $('uploadSheet').focus();
+        return;
+      }
       setUploadStage('pick');
       showError($('uploadError'), message);
       $('chooseFile').focus();
       return;
+    }
+
+    // A workbook with several sheets (tabs): say which one the entries come from, and let the
+    // user pick another. Sheets with nothing to add cannot be picked.
+    upload.file = file;
+    upload.sheet = found.sheet;
+    upload.sheets = found.sheets;
+    const several = found.sheets.length > 1;
+    $('uploadSheetField').hidden = !several;
+    if (several) {
+      const options = found.sheets.map((one, i) => el('option', {
+        value: String(i),
+        text: one.name + ' — ' + (one.count ? plural(one.count, 'entry', 'entries') : 'nothing to add')
+      }));
+      options.forEach((option, i) => { option.disabled = !found.sheets[i].count; });
+      $('uploadSheet').replaceChildren.apply($('uploadSheet'), options);
+      $('uploadSheet').value = String(found.sheet);
+      $('uploadSheetNote').textContent = 'This workbook has ' + found.sheets.length + ' sheets. Only the one chosen here is added.';
     }
 
     items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); // rows of one day keep their order
@@ -1627,7 +1659,8 @@
     $('uploadSkipped').hidden = !left.length;
 
     setUploadStage('ready');
-    $('uploadCompany').focus();
+    if (switching) $('uploadSheet').focus();
+    else $('uploadCompany').focus();
   }
 
   // The bar fills and the count climbs while the entries go in.
@@ -1651,30 +1684,51 @@
     });
   }
 
-  // Puts the entries on their days. An entry that is already there word for word (same day,
-  // company, type and description) is left alone, so uploading a file twice changes nothing.
-  // Returns { added, skipped, first }, or null if the browser would not save.
-  function commitUpload(company) {
+  // Which rows of the file are new. A row that is already saved word for word (same day, company,
+  // type and description) is left out, so uploading a file twice changes nothing. Rows are
+  // counted, not just matched: two identical rows on one day are two entries, and only as many
+  // as are already saved are left out. Returns { fresh: [items], skipped }.
+  function planUpload(company) {
+    const keyOf = (type, description) => company.toLowerCase() + '\n' + type.toLowerCase() + '\n' + description;
+    const saved = new Map(); // day → Map(key → how many are already saved)
+    const fresh = [];
+    let skipped = 0;
+    upload.items.forEach((item) => {
+      if (!saved.has(item.date)) {
+        const counts = new Map();
+        (state.entries[item.date] || []).forEach((entry) => {
+          if (entry.company.toLowerCase() !== company.toLowerCase()) return;
+          const key = keyOf(entry.type, entry.description);
+          counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        saved.set(item.date, counts);
+      }
+      const counts = saved.get(item.date);
+      const key = keyOf(item.type, item.description);
+      if (counts.get(key)) {
+        counts.set(key, counts.get(key) - 1);
+        skipped++;
+      } else {
+        fresh.push(item);
+      }
+    });
+    return { fresh: fresh, skipped: skipped };
+  }
+
+  // Adds the new rows after the entries already on each day; nothing saved is changed.
+  // Returns { added, first, last, days }, or null if the browser would not save.
+  function commitUpload(company, fresh) {
     const types = new Map(suggestions.type.map((type) => [type.toLowerCase(), type]));
     const before = new Map(); // each changed day as it was, to put back if saving fails
     const stamp = Date.now();
-    const lowerCompany = company.toLowerCase();
-    let added = 0;
-    let skipped = 0;
     let first = null;
+    let last = null;
 
-    upload.items.forEach((item, i) => {
+    fresh.forEach((item, i) => {
       const lowerType = item.type.toLowerCase();
       if (item.type && !types.has(lowerType)) types.set(lowerType, item.type);
-      const list = state.entries[item.date] || [];
-      const already = list.some((entry) =>
-        entry.company.toLowerCase() === lowerCompany && entry.type.toLowerCase() === lowerType && entry.description === item.description);
-      if (already) {
-        skipped++;
-        return;
-      }
       if (!before.has(item.date)) before.set(item.date, state.entries[item.date]);
-      state.entries[item.date] = list.concat([{
+      state.entries[item.date] = (state.entries[item.date] || []).concat([{
         id: uid(),
         company: company,
         description: item.description,
@@ -1682,18 +1736,18 @@
         createdAt: stamp + i,
         updatedAt: stamp + i
       }]);
-      added++;
       if (!first || item.date < first) first = item.date;
+      if (!last || item.date > last) last = item.date;
     });
 
-    if (added && !save()) {
+    if (!save()) {
       before.forEach((list, key) => {
         if (list) state.entries[key] = list;
         else delete state.entries[key];
       });
       return null;
     }
-    return { added: added, skipped: skipped, first: first };
+    return { added: fresh.length, first: first, last: last, days: before.size };
   }
 
   async function addUpload(event) {
@@ -1706,12 +1760,21 @@
       return;
     }
     showError($('uploadError'), '');
+    const plan = planUpload(company);
+    if (!plan.fresh.length) {
+      // Nothing to add: say so here, so another sheet or company can be chosen.
+      const sheets = upload.sheets.filter((one) => one.count).length;
+      showError($('uploadError'), 'Nothing new — ' + (plan.skipped === 1 ? 'this entry is' : 'all ' + plan.skipped + ' entries on this sheet are') +
+        ' already saved for ' + company + '.' + (sheets > 1 ? ' Choose another sheet above to add its entries.' : ''));
+      (sheets > 1 ? $('uploadSheet') : $('uploadCompany')).focus();
+      return;
+    }
     const run = upload.run;
     setUploadStage('adding');
-    await countUp(upload.items.length);
+    await countUp(plan.fresh.length);
     if (run !== upload.run) return;
 
-    const outcome = commitUpload(company);
+    const outcome = commitUpload(company, plan.fresh);
     if (!outcome) {
       setUploadStage('ready');
       showError($('uploadError'), 'Could not save — browser storage is full or blocked.');
@@ -1721,23 +1784,20 @@
     // Show the result behind the dialog: the first day that gained an entry.
     ui.editingId = null;
     ui.confirmDeleteId = null;
-    if (outcome.added) {
-      goHome();
-      selectDate(outcome.first);
-      renderBackup();
-      renderSearch();
-      renderSuggestions();
-    }
-    const already = outcome.skipped ? outcome.skipped + ' already here' : '';
-    upload.toast = outcome.added
-      ? 'Added ' + plural(outcome.added, 'entry', 'entries') + ' for ' + company + (already ? ' · ' + already : '')
-      : 'Nothing new — all ' + plural(outcome.skipped, 'entry is', 'entries are') + ' already here';
-    $('doneTitle').textContent = outcome.added ? plural(outcome.added, 'entry', 'entries') + ' added' : 'Nothing new to add';
-    $('doneNote').textContent = outcome.added
-      ? 'For ' + company + (already ? ' · ' + already : '')
-      : 'Every entry in this file is already here.';
+    goHome();
+    selectDate(outcome.first);
+    renderBackup();
+    renderSearch();
+    renderSuggestions();
+    const already = plan.skipped ? plan.skipped + ' already saved' : '';
+    const where = outcome.days === 1
+      ? 'on ' + pdf.shortDate(outcome.first)
+      : 'on ' + outcome.days + ' days, ' + pdf.periodLabel('custom', outcome.first, outcome.last);
+    upload.toast = 'Added ' + plural(outcome.added, 'entry', 'entries') + ' for ' + company + ' ' + where + (already ? ' · ' + already : '');
+    $('doneTitle').textContent = plural(outcome.added, 'entry', 'entries') + ' added';
+    $('doneNote').textContent = 'For ' + company + ', ' + where + (already ? ' · ' + already : '');
     setUploadStage('done');
-    if (outcome.added && !reducedMotion()) $('doneMark').appendChild(sparks(12));
+    if (!reducedMotion()) $('doneMark').appendChild(sparks(12));
     await pause(2300);
     if (run === upload.run) $('uploadDialog').close();
   }
@@ -1792,6 +1852,9 @@
     const file = $('uploadFile').files && $('uploadFile').files[0];
     $('uploadFile').value = '';
     readUpload(file);
+  });
+  $('uploadSheet').addEventListener('change', () => {
+    if (upload.file) readUpload(upload.file, Number($('uploadSheet').value));
   });
   $('fileRemove').addEventListener('click', () => {
     resetUpload();
@@ -1984,6 +2047,49 @@
   $('sharePdf').hidden = !canShareFiles();
   $('sharePdf').addEventListener('click', sharePdf);
 
+  // ---- Reset: clear everything this app keeps in the browser
+  const CLEARED_KEY = 'jobTracker:cleared';
+
+  function openReset() {
+    const dialog = $('resetDialog');
+    const count = countEntries(state.entries);
+    const parts = [];
+    parts.push(count.total ? plural(count.total, 'entry', 'entries') + ' on ' + plural(count.days, 'day', 'days') : 'any entries');
+    if (state.profile.name) parts.push('the profile of ' + state.profile.name);
+    parts.push('your settings for the theme, the view and the report columns');
+    $('resetSummary').textContent = 'This deletes ' + parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] + ' from this browser.';
+    $('resetBackup').hidden = !count.total && !state.profile.name;
+    if (typeof dialog.showModal !== 'function') {
+      toast('This browser cannot show the confirmation. Clear the site data in its settings instead.', true);
+      return;
+    }
+    dialog.returnValue = '';
+    dialog.showModal();
+  }
+
+  // Removes every key this app saved, then loads the page afresh, as on a first visit.
+  function resetAll() {
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('jobTracker:') === 0) keys.push(key);
+      }
+      keys.forEach((key) => localStorage.removeItem(key));
+    } catch (err) {
+      toast('Could not clear the data — browser storage is blocked.', true);
+      return;
+    }
+    try { sessionStorage.setItem(CLEARED_KEY, '1'); } catch (err) { /* the page still reloads empty */ }
+    location.replace(location.pathname + location.search);
+  }
+
+  $('resetOpen').addEventListener('click', openReset);
+  $('resetBackup').addEventListener('click', exportJson);
+  $('resetDialog').addEventListener('close', () => {
+    if ($('resetDialog').returnValue === 'reset') resetAll();
+  });
+
   $('exportJson').addEventListener('click', exportJson);
   $('importJson').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', onImportFile);
@@ -2013,4 +2119,10 @@
 
   renderAll();
   showPage(false);
+  try {
+    if (sessionStorage.getItem(CLEARED_KEY)) {
+      sessionStorage.removeItem(CLEARED_KEY);
+      toast('All data cleared. Job Tracker is empty again.');
+    }
+  } catch (err) { /* no note to show */ }
 })();

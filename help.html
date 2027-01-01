@@ -9,9 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <script src="js/theme.js?v=10"></script>
+  <script src="js/theme.js?v=12"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=10">
+  <link rel="stylesheet" href="css/styles.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -144,10 +144,11 @@
           <ol class="help-list">
             <li>Press <strong>Upload</strong> in the top bar, then choose a CSV or Excel (.xlsx) file. You can also drag the file onto the page.</li>
             <li>The sheet needs a heading row with <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>. Each row becomes one entry on its own date: the format is saved as the type and the title as the description.</li>
-            <li>Type the <strong>Company name</strong>. Every entry from that file is saved under it, so use one file per company.</li>
+            <li>If an Excel file has several sheets (tabs), pick the one to add under <strong>Sheet</strong>. It starts on the sheet that was open when the file was saved; sheets with nothing to add cannot be picked. Upload the same file again to add another of its sheets.</li>
+            <li>Type the <strong>Company name</strong>. Every entry from that sheet is saved under it, so use one sheet per company.</li>
             <li>Check the list of entries found, then press <strong>Add entries</strong>.</li>
           </ol>
-          <p>Rows with a date but no format or title are left out. Uploading the same file twice adds nothing the second time. Dates written like 02/01/2027 are read as day first (2 January).</p>
+          <p>New entries are added after the ones already on each day; nothing already saved is changed. Rows with a date but no format or title are left out. A row already saved for the same company, word for word, is not added again, so uploading the same sheet twice adds nothing the second time: the dialog stays open and says so. Dates written like 02/01/2027 are read as day first (2 January).</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
@@ -294,7 +295,8 @@
           <h3 id="settings-title">Open Settings</h3>
           <ol class="help-list">
             <li>Press the <strong>gear</strong> button at the top of the page. On a wide screen it is labelled <strong>Settings</strong>.</li>
-            <li>Settings opens as its own page. It holds three things: <strong>Export a report</strong>, <strong>Backup &amp; transfer</strong> and <strong>Install the app</strong>.</li>
+            <li>Settings opens as its own page. It holds four things: <strong>Export a report</strong>, <strong>Backup &amp; transfer</strong>, <strong>Install the app</strong> and <strong>Reset</strong>.</li>
+            <li>To start again from empty, press <strong>Clear all data</strong> under <strong>Reset</strong>. It asks first, and offers to download a backup, then deletes every entry, your profile and your settings from this browser. It cannot be undone.</li>
             <li>Press <strong>Back</strong>, or your browser's back button, to return to the calendar.</li>
           </ol>
           <p class="help-tip">Your entries, the selected date and the theme stay as they were when you go to Settings and come back.</p>
@@ -467,6 +469,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
-  <script src="js/pwa.js?v=10"></script>
+  <script src="js/pwa.js?v=12"></script>
 </body>
 </html>

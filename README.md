@@ -17,7 +17,7 @@ It is a static site with no build step and no server: open `index.html`, or host
 - **Approved** — a tick on every entry, in both views (the card button reads "Approve" until it is ticked), with a count of how many of the day's entries are approved.
 - **Search** — find entries by company, type or description across every date.
 - **Upload date** — a date on every entry, set from the card or the list with the browser's date picker.
-- **Settings page** — opened from the gear in the top bar (`#settings`). It holds report export, backup and install.
+- **Settings page** — opened from the gear in the top bar (`#settings`). It holds report export, backup, install and a reset that clears every `jobTracker:` key from the browser.
 - **PDF and CSV export** — for a chosen day, yesterday, a week (Sunday–Saturday), a month, or a custom date range, for every company or just one. The PDF is laid out on the letterhead in `assets/letterhead/` and opens with each type and its count, then a table of the entries. Choose the columns: date, description and type to begin with, and company, upload date and approved if wanted. Files are named after the company and the date. On devices that support it, the PDF can be shared straight to another app.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
 - **Installable and offline** — a web app manifest and service worker let it be installed to a phone or desktop and used without a connection.
@@ -31,7 +31,7 @@ Everything is stored in the browser's `localStorage` on the device you are using
 ## Notes
 
 - The standard entry types are the `TYPES` list at the top of `js/app.js`. Types a user types in are not stored separately; they are collected from the saved entries.
-- Spreadsheets are read by `js/sheet.js`, in the browser and without a library: an `.xlsx` file is unpacked with the browser's own `DecompressionStream`. The column headings it looks for are the `HEADINGS` list at the top of that file. Old `.xls` files are not supported.
+- Spreadsheets are read by `js/sheet.js`, in the browser and without a library: an `.xlsx` file is unpacked with the browser's own `DecompressionStream`. The column headings it looks for are the `HEADINGS` list at the top of that file. A workbook with several sheets shows a Sheet picker; it starts on the sheet that was open when the file was saved. Old `.xls` files are not supported.
 - The number of entries on a page is `PAGE_SIZE` at the top of `js/app.js`. Keep both values multiples of five so an entry's colour does not change from page to page.
 - Entries made with an earlier version may carry `contact`, `hours` and `status` values. The app no longer shows or edits them, but keeps them in storage and in JSON backups rather than deleting them.
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
