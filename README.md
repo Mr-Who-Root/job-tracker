@@ -12,7 +12,9 @@ It is a static site with no build step and no server: open `index.html`, or host
 - **Monthly summary bar** — at the top of the page: entries, days and a count per type for the month on screen, with an optional bar chart by company.
 - **Calendar** — tap a date to see and add entries for that day; days with entries are marked with a dot. Press the year to jump to another one.
 - **Entries** — company name, type and description, with save, edit and delete. Add as many per day as you need. The type is picked from a list (Post, Reel, Carousel, UGC Video) or typed in; typed-in types are remembered. Companies you have used before are suggested as you type.
-- **Cards or list** — show a day's entries as coloured cards or as a table.
+- **Upload a spreadsheet** — the Upload button in the top bar (or dragging a file onto the page) adds entries from a CSV or Excel `.xlsx` file. The sheet's Date, Format and Title columns become each entry's day, type and description; the company is asked for once per file.
+- **Cards or list** — show a day's entries as coloured cards or as a table. Long days are split into pages: five cards or ten rows at a time.
+- **Approved** — a tick on every entry, in both views (the card button reads "Approve" until it is ticked), with a count of how many of the day's entries are approved.
 - **Search** — find entries by company, type or description across every date.
 - **Settings page** — opened from the gear in the top bar (`#settings`). It holds PDF export, backup and install.
 - **PDF export** — for a chosen day, yesterday, a week (Sunday–Saturday), a month, or a custom date range. The report opens with a count of entries by type. Choose whether to include the type and description columns. On devices that support it, the PDF can be shared straight to another app.
@@ -28,6 +30,8 @@ Everything is stored in the browser's `localStorage` on the device you are using
 ## Notes
 
 - The standard entry types are the `TYPES` list at the top of `js/app.js`. Types a user types in are not stored separately; they are collected from the saved entries.
+- Spreadsheets are read by `js/sheet.js`, in the browser and without a library: an `.xlsx` file is unpacked with the browser's own `DecompressionStream`. The column headings it looks for are the `HEADINGS` list at the top of that file. Old `.xls` files are not supported.
+- The number of entries on a page is `PAGE_SIZE` at the top of `js/app.js`. Keep both values multiples of five so an entry's colour does not change from page to page.
 - Entries made with an earlier version may carry `contact`, `hours` and `status` values. The app no longer shows or edits them, but keeps them in storage and in JSON backups rather than deleting them.
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
 - To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>. Offline support needs `https` or `localhost`; it is not available when the page is opened straight from a file.

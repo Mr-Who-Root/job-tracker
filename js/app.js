@@ -14,6 +14,11 @@
   const TOP_COMPANIES = 8;
   const MAX_SUGGESTIONS = { company: 8, type: 24 };
   const YEARS_PER_PAGE = 12;
+  // How many of a day's entries are shown at once. Both are multiples of five, the length of the
+  // colour cycle, so an entry keeps its colour whichever page it lands on.
+  const PAGE_SIZE = { cards: 5, list: 10 };
+  const SPARKS = 8;
+  const MAX_PREVIEW = 100;
   const MIN_YEAR = 1900;
   const MAX_YEAR = 2199;
 
@@ -30,11 +35,15 @@
   const ICONS = {
     edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>',
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
   };
 
   const $ = (id) => document.getElementById(id);
   const pdf = window.JobTrackerPDF;
+  const sheet = window.JobTrackerSheet;
   const reducedMotion = () => Boolean(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ---- Dates --------------------------------------------------------------
@@ -119,6 +128,7 @@
           if (contact) entry.contact = contact;
           if (Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 24) entry.hours = item.hours;
           if (item.status === 'pending') entry.status = 'pending';
+          if (item.approved === true) entry.approved = true;
           list.push(entry);
         });
         if (list.length) out.entries[key] = list;
@@ -196,6 +206,7 @@
     pickingYear: false,
     yearPage: 0,
     chartOpen: false,
+    entryPage: 0,
     page: null
   };
   let pendingImport = null;
@@ -407,6 +418,7 @@
     ui.confirmDeleteId = null;
     ui.newId = null;
     ui.highlightId = null;
+    ui.entryPage = 0;
     showError($('addError'), '');
     renderCalendar();
     renderDay();
@@ -428,7 +440,20 @@
 
   // ---- Selected day -------------------------------------------------------
 
-  const entryFlags = (entry) => (entry.id === ui.newId ? ' is-new' : '') + (entry.id === ui.highlightId ? ' is-found' : '');
+  const entryFlags = (entry) =>
+    (entry.id === ui.newId ? ' is-new' : '') + (entry.id === ui.highlightId ? ' is-found' : '') + (entry.approved ? ' is-approved' : '');
+
+  // The Approved tick. Cards show it with its name, which reads "Approve" until it is ticked and
+  // "Approved" after; the table has a column heading instead.
+  function approveToggle(entry, withText) {
+    const input = el('input', { type: 'checkbox', class: 'approve-input', 'aria-label': 'Approved: ' + entry.company });
+    input.checked = entry.approved === true;
+    return el('label', { class: 'approve' + (withText ? '' : ' approve-bare') }, [
+      input,
+      el('span', { class: 'approve-box', 'aria-hidden': 'true', html: ICONS.check }),
+      withText ? el('span', { class: 'approve-text', 'aria-hidden': 'true', text: 'Approve' }, [el('span', { class: 'approve-done', text: 'd' })]) : null
+    ]);
+  }
 
   // The edit form, shared by the card and the list view.
   function entryForm(entry) {
@@ -461,7 +486,10 @@
       el('h3', { class: 'entry-company', text: entry.company }),
       el('span', { class: 'entry-index', text: pad(index + 1), 'aria-hidden': 'true' })
     ]);
-    const type = entry.type ? el('div', { class: 'entry-meta' }, [el('span', { class: 'tag', text: entry.type })]) : null;
+    const meta = el('div', { class: 'entry-meta' }, [
+      entry.type ? el('span', { class: 'tag', text: entry.type }) : null,
+      approveToggle(entry, true)
+    ]);
     const description = entry.description ? el('p', { class: 'entry-desc', text: entry.description }) : null;
 
     let actions;
@@ -477,11 +505,11 @@
         chip('Delete', { 'data-action': 'delete', 'aria-label': 'Delete ' + entry.company }, ICONS.trash)
       ]);
     }
-    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, type, description, actions]);
+    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, meta, description, actions]);
   }
 
   // ---- List (table) view
-  const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description'];
+  const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description', 'Approved'];
 
   function entryRow(entry, index) {
     if (entry.id === ui.editingId) {
@@ -508,16 +536,17 @@
       el('th', { class: 'cell-company', scope: 'row', text: entry.company }),
       el('td', { class: 'cell-type' }, [entry.type ? document.createTextNode(entry.type) : dash()]),
       el('td', { class: 'cell-desc' }, [entry.description ? document.createTextNode(entry.description) : dash()]),
+      el('td', { class: 'cell-approved' }, [approveToggle(entry, false)]),
       el('td', { class: 'cell-actions' }, [el('div', { class: 'row-actions' }, actions)])
     ]);
   }
 
-  function entryTable(list) {
-    const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', text: title }));
+  function entryTable(list, start) {
+    const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', class: title === 'Approved' ? 'cell-approved' : '', text: title }));
     headCells.push(el('th', { scope: 'col' }, [el('span', { class: 'visually-hidden', text: 'Actions' })]));
     const table = el('table', { class: 'entry-table' }, [
       el('thead', {}, [el('tr', {}, headCells)]),
-      el('tbody', {}, list.map(entryRow))
+      el('tbody', {}, list.map((entry, i) => entryRow(entry, start + i)))
     ]);
     // Focusable so a keyboard can scroll it sideways on a narrow screen.
     return el('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Entries for this day, as a table' }, [table]);
@@ -536,9 +565,137 @@
     $('entriesHead').hidden = !list.length;
     document.querySelector('input[name="view"][value="' + ui.view + '"]').checked = true;
 
+    // Long days are split into pages; the numbering carries on from one page to the next.
+    const size = PAGE_SIZE[ui.view];
+    const pages = Math.max(1, Math.ceil(list.length / size));
+    ui.entryPage = Math.min(Math.max(ui.entryPage, 0), pages - 1);
+    const start = ui.entryPage * size;
+    const shown = list.slice(start, start + size);
+
     if (!list.length) $('entries').replaceChildren();
-    else if (ui.view === 'list') $('entries').replaceChildren(entryTable(list));
-    else $('entries').replaceChildren(el('ol', { class: 'entries' }, list.map(entryCard)));
+    else if (ui.view === 'list') $('entries').replaceChildren(entryTable(shown, start));
+    else $('entries').replaceChildren(el('ol', { class: 'entries' }, shown.map((entry, i) => entryCard(entry, start + i))));
+    renderApprovedCount();
+    renderPager(list.length, start, shown.length, pages);
+  }
+
+  function renderApprovedCount() {
+    const list = state.entries[ui.selected] || [];
+    const approved = list.filter((entry) => entry.approved).length;
+    $('approvedCount').textContent = approved + ' of ' + list.length + ' approved';
+  }
+
+  // Which page numbers to offer: all of them up to five, otherwise the first, the last and the
+  // ones around the current page, with null standing for a gap. Never more than five slots, so
+  // the row fits a narrow phone.
+  function pageSlots(current, pages) {
+    if (pages <= 5) return Array.from({ length: pages }, (unused, i) => i);
+    if (current <= 1) return [0, 1, 2, null, pages - 1];
+    if (current >= pages - 2) return [0, null, pages - 3, pages - 2, pages - 1];
+    return [0, null, current, null, pages - 1];
+  }
+
+  function renderPager(total, start, count, pages) {
+    $('entriesPager').hidden = pages < 2;
+    if (pages < 2) {
+      $('pagerButtons').replaceChildren();
+      return;
+    }
+    const current = ui.entryPage;
+    $('pagerInfo').textContent = 'Showing ' + (count > 1 ? (start + 1) + '–' + (start + count) : start + 1) + ' of ' + total;
+    const arrow = (step, label, icon) => {
+      const button = el('button', { type: 'button', class: 'page-btn page-step', 'data-page': String(current + step), 'data-step': String(step), 'aria-label': label, html: icon });
+      button.disabled = current + step < 0 || current + step >= pages;
+      return button;
+    };
+    const nodes = [arrow(-1, 'Previous page', ICONS.prev)];
+    pageSlots(current, pages).forEach((page) => {
+      if (page === null) {
+        nodes.push(el('span', { class: 'page-gap', 'aria-hidden': 'true', text: '…' }));
+        return;
+      }
+      const button = el('button', { type: 'button', class: 'page-btn', 'data-page': String(page), 'aria-label': 'Page ' + (page + 1), text: String(page + 1) });
+      if (page === current) button.setAttribute('aria-current', 'page');
+      nodes.push(button);
+    });
+    nodes.push(arrow(1, 'Next page', ICONS.next));
+    $('pagerButtons').replaceChildren.apply($('pagerButtons'), nodes);
+  }
+
+  // Turns to the page holding this entry, so a new or searched-for entry is on screen.
+  function showEntryPage(id) {
+    const index = (state.entries[ui.selected] || []).findIndex((entry) => entry.id === id);
+    if (index >= 0) ui.entryPage = Math.floor(index / PAGE_SIZE[ui.view]);
+  }
+
+  function onPagerClick(event) {
+    const button = event.target.closest('.page-btn');
+    if (!button || button.disabled) return;
+    const step = button.getAttribute('data-step');
+    ui.entryPage = Number(button.getAttribute('data-page'));
+    ui.editingId = null;
+    ui.confirmDeleteId = null;
+    ui.newId = null;
+    ui.highlightId = null;
+    renderDay();
+    if ($('entries').firstElementChild) $('entries').firstElementChild.classList.add('is-turning');
+
+    // Keep the keyboard where it was: on the same arrow, or on the page now showing.
+    const buttons = $('pagerButtons');
+    const again = step && buttons.querySelector('[data-step="' + step + '"]:not(:disabled)');
+    const target = again || buttons.querySelector('[aria-current="page"]');
+    if (target) target.focus({ preventScroll: true });
+
+    // The pager sits below the entries, so go back up to the first one of the new page.
+    const bar = document.querySelector('.topbar').offsetHeight;
+    const top = $('entriesHead').getBoundingClientRect().top;
+    if (top < bar) window.scrollTo({ top: top + window.scrollY - bar - 12, behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  // ---- Approved tick
+  const cheerTimers = new WeakMap();
+
+  function stopCheer(toggle, item) {
+    clearTimeout(cheerTimers.get(toggle));
+    cheerTimers.delete(toggle);
+    toggle.classList.remove('is-popping');
+    item.classList.remove('is-cheering');
+    const burst = toggle.querySelector('.approve-burst');
+    if (burst) burst.remove();
+  }
+
+  // The tick pops, a ring spreads from it and a few sparks fly out.
+  function cheer(toggle, item) {
+    stopCheer(toggle, item);
+    if (reducedMotion()) return;
+    const burst = el('span', { class: 'approve-burst' });
+    for (let i = 0; i < SPARKS; i++) {
+      const spark = el('i');
+      spark.style.setProperty('--a', (i * 360 / SPARKS) + 'deg');
+      burst.appendChild(spark);
+    }
+    toggle.querySelector('.approve-box').appendChild(burst);
+    void toggle.offsetWidth; // start the animation afresh when ticked twice in a row
+    toggle.classList.add('is-popping');
+    item.classList.add('is-cheering');
+    cheerTimers.set(toggle, setTimeout(() => stopCheer(toggle, item), 1100));
+  }
+
+  // Ticking changes the entry where it stands, without redrawing the list, so the animation can play.
+  function onApproveChange(event) {
+    const input = event.target;
+    if (!input.classList.contains('approve-input')) return;
+    const item = input.closest('[data-id]');
+    const entry = (state.entries[ui.selected] || []).find((found) => found.id === item.getAttribute('data-id'));
+    if (!entry) return;
+    if (input.checked) entry.approved = true;
+    else delete entry.approved;
+    entry.updatedAt = Date.now();
+    save();
+    item.classList.toggle('is-approved', input.checked);
+    renderApprovedCount();
+    if (input.checked) cheer(input.closest('.approve'), item);
+    else stopCheer(input.closest('.approve'), item);
   }
 
   function focusEntry(id, selector) {
@@ -584,6 +741,7 @@
     ui.newId = entry.id;
     ui.highlightId = null;
     ui.confirmDeleteId = null;
+    showEntryPage(entry.id);
     entriesChanged();
     $('addForm').reset();
     $('companyInput').focus();
@@ -826,6 +984,7 @@
   function openHit(key, id) {
     selectDate(key);
     ui.highlightId = id;
+    showEntryPage(id);
     renderDay();
     const card = $('entries').querySelector('[data-id="' + CSS.escape(id) + '"]');
     if (!card) return;
@@ -1183,6 +1342,308 @@
     toast(parts.join(' · '));
   }
 
+  // ---- Upload a spreadsheet -----------------------------------------------
+
+  // The dialog moves through: pick (choose or drop a file) → reading → ready (name the company)
+  // → adding → done. "run" changes whenever the dialog is reset, so work still in flight for an
+  // earlier file knows to stop.
+  const upload = { stage: 'pick', items: [], run: 0, toast: '' };
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, reducedMotion() ? Math.min(ms, 150) : ms));
+
+  function sparks(count) {
+    const burst = el('span', { class: 'approve-burst' });
+    for (let i = 0; i < count; i++) {
+      const spark = el('i');
+      spark.style.setProperty('--a', (i * 360 / count) + 'deg');
+      burst.appendChild(spark);
+    }
+    return burst;
+  }
+
+  function setUploadStage(stage) {
+    upload.stage = stage;
+    $('uploadCard').className = 'upload-file is-' + stage;
+    $('dropZone').hidden = stage !== 'pick';
+    $('uploadIntro').hidden = stage !== 'pick';
+    $('uploadCard').hidden = stage === 'pick' || stage === 'done';
+    $('uploadReady').hidden = stage !== 'ready' && stage !== 'adding';
+    $('uploadDone').hidden = stage !== 'done';
+    $('uploadActions').hidden = stage === 'done';
+    $('fileRemove').hidden = stage !== 'ready';
+    $('uploadClose').hidden = stage === 'adding' || stage === 'done';
+    $('uploadCompany').disabled = stage === 'adding';
+    $('uploadCancel').disabled = stage === 'adding';
+    $('uploadSubmit').disabled = stage !== 'ready';
+  }
+
+  function resetUpload() {
+    upload.run++;
+    upload.items = [];
+    $('uploadFile').value = '';
+    $('uploadCompany').value = '';
+    $('uploadSubmit').textContent = 'Add entries';
+    $('fileBar').style.removeProperty('--p');
+    $('doneMark').querySelectorAll('.approve-burst').forEach((node) => node.remove());
+    showError($('uploadError'), '');
+    setUploadStage('pick');
+    setDropOver(false);
+  }
+
+  function openUpload() {
+    const dialog = $('uploadDialog');
+    if (dialog.open) return;
+    if (typeof dialog.showModal !== 'function' || !sheet) {
+      toast('This browser cannot upload spreadsheets.', true);
+      return;
+    }
+    resetUpload();
+    dialog.showModal();
+  }
+
+  async function readUpload(file) {
+    if (!file || (upload.stage !== 'pick' && upload.stage !== 'ready')) return;
+    const run = ++upload.run;
+    showError($('uploadError'), '');
+    $('fileName').textContent = file.name;
+    $('fileMeta').textContent = 'Reading the file…';
+    setUploadStage('reading');
+
+    let found = null;
+    let message = '';
+    try {
+      if (file.size > MAX_IMPORT_BYTES) {
+        message = 'That file is too large. Spreadsheets up to 10 MB can be uploaded.';
+      } else {
+        // The short pause lets the reading animation be seen; small files are read in an instant.
+        found = (await Promise.all([sheet.read(file), pause(750)]))[0];
+      }
+    } catch (err) {
+      if (!err || !err.friendly) console.error(err);
+      message = err && err.friendly ? err.message : 'That file could not be read. Check that it is a CSV or Excel (.xlsx) file.';
+    }
+    if (run !== upload.run) return; // closed, or another file chosen, in the meantime
+
+    const items = found ? found.items.map((item) => ({
+      date: item.date,
+      type: cleanType(item.type),
+      description: cleanText(item.title, LIMITS.description)
+    })).filter((item) => item.type || item.description) : [];
+    if (!message && !items.length) message = 'No entries were found in that file. A row needs a date, and a format or a title.';
+    if (message) {
+      setUploadStage('pick');
+      showError($('uploadError'), message);
+      $('chooseFile').focus();
+      return;
+    }
+
+    items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); // rows of one day keep their order
+    upload.items = items;
+    const days = new Set(items.map((item) => item.date)).size;
+    $('fileMeta').textContent = plural(items.length, 'entry', 'entries') + ' on ' + plural(days, 'day', 'days') +
+      ' · ' + pdf.periodLabel('custom', items[0].date, items[items.length - 1].date);
+    $('uploadSubmit').textContent = 'Add ' + plural(items.length, 'entry', 'entries');
+
+    const rows = items.slice(0, MAX_PREVIEW).map((item, i) => {
+      const d = parseKey(item.date);
+      return el('li', { style: '--i:' + Math.min(i, 8) }, [
+        el('span', { class: 'preview-date', text: WEEKDAYS[d.getDay()].slice(0, 3) + ', ' + pdf.shortDate(item.date) }),
+        item.type ? el('span', { class: 'tag', text: item.type }) : null,
+        item.description ? el('span', { class: 'preview-title', text: item.description }) : null
+      ]);
+    });
+    if (items.length > MAX_PREVIEW) rows.push(el('li', { class: 'preview-more', text: 'and ' + (items.length - MAX_PREVIEW) + ' more' }));
+    $('uploadPreview').replaceChildren.apply($('uploadPreview'), rows);
+
+    const left = [];
+    if (found.blank) left.push(plural(found.blank, 'row', 'rows') + ' with no format or title');
+    if (found.undated) left.push(plural(found.undated, 'row', 'rows') + ' with a date that could not be read');
+    $('uploadSkipped').textContent = 'Left out: ' + left.join(', ') + '.';
+    $('uploadSkipped').hidden = !left.length;
+
+    setUploadStage('ready');
+    $('uploadCompany').focus();
+  }
+
+  // The bar fills and the count climbs while the entries go in.
+  function countUp(total) {
+    return new Promise((resolve) => {
+      if (reducedMotion()) {
+        resolve();
+        return;
+      }
+      const length = Math.min(1700, 700 + total * 45);
+      const start = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / length);
+        const eased = 1 - Math.pow(1 - t, 3);
+        $('fileBar').style.setProperty('--p', eased.toFixed(3));
+        $('fileMeta').textContent = 'Adding ' + Math.max(1, Math.round(eased * total)) + ' of ' + total + '…';
+        if (t < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  // Puts the entries on their days. An entry that is already there word for word (same day,
+  // company, type and description) is left alone, so uploading a file twice changes nothing.
+  // Returns { added, skipped, first }, or null if the browser would not save.
+  function commitUpload(company) {
+    const types = new Map(suggestions.type.map((type) => [type.toLowerCase(), type]));
+    const before = new Map(); // each changed day as it was, to put back if saving fails
+    const stamp = Date.now();
+    const lowerCompany = company.toLowerCase();
+    let added = 0;
+    let skipped = 0;
+    let first = null;
+
+    upload.items.forEach((item, i) => {
+      const lowerType = item.type.toLowerCase();
+      if (item.type && !types.has(lowerType)) types.set(lowerType, item.type);
+      const list = state.entries[item.date] || [];
+      const already = list.some((entry) =>
+        entry.company.toLowerCase() === lowerCompany && entry.type.toLowerCase() === lowerType && entry.description === item.description);
+      if (already) {
+        skipped++;
+        return;
+      }
+      if (!before.has(item.date)) before.set(item.date, state.entries[item.date]);
+      state.entries[item.date] = list.concat([{
+        id: uid(),
+        company: company,
+        description: item.description,
+        type: item.type ? types.get(lowerType) : '',
+        createdAt: stamp + i,
+        updatedAt: stamp + i
+      }]);
+      added++;
+      if (!first || item.date < first) first = item.date;
+    });
+
+    if (added && !save()) {
+      before.forEach((list, key) => {
+        if (list) state.entries[key] = list;
+        else delete state.entries[key];
+      });
+      return null;
+    }
+    return { added: added, skipped: skipped, first: first };
+  }
+
+  async function addUpload(event) {
+    event.preventDefault();
+    if (upload.stage !== 'ready') return;
+    const company = cleanText($('uploadCompany').value, LIMITS.company).replace(/\n/g, ' ');
+    if (!company) {
+      showError($('uploadError'), 'Enter the company this sheet is for.');
+      $('uploadCompany').focus();
+      return;
+    }
+    showError($('uploadError'), '');
+    const run = upload.run;
+    setUploadStage('adding');
+    await countUp(upload.items.length);
+    if (run !== upload.run) return;
+
+    const outcome = commitUpload(company);
+    if (!outcome) {
+      setUploadStage('ready');
+      showError($('uploadError'), 'Could not save — browser storage is full or blocked.');
+      return;
+    }
+
+    // Show the result behind the dialog: the first day that gained an entry.
+    ui.editingId = null;
+    ui.confirmDeleteId = null;
+    if (outcome.added) {
+      goHome();
+      selectDate(outcome.first);
+      renderBackup();
+      renderSearch();
+      renderSuggestions();
+    }
+    const already = outcome.skipped ? outcome.skipped + ' already here' : '';
+    upload.toast = outcome.added
+      ? 'Added ' + plural(outcome.added, 'entry', 'entries') + ' for ' + company + (already ? ' · ' + already : '')
+      : 'Nothing new — all ' + plural(outcome.skipped, 'entry is', 'entries are') + ' already here';
+    $('doneTitle').textContent = outcome.added ? plural(outcome.added, 'entry', 'entries') + ' added' : 'Nothing new to add';
+    $('doneNote').textContent = outcome.added
+      ? 'For ' + company + (already ? ' · ' + already : '')
+      : 'Every entry in this file is already here.';
+    setUploadStage('done');
+    if (outcome.added && !reducedMotion()) $('doneMark').appendChild(sparks(12));
+    await pause(2300);
+    if (run === upload.run) $('uploadDialog').close();
+  }
+
+  // ---- Dragging a file onto the page
+  // Over the open dialog the drop area lights up; anywhere else a veil covers the page.
+  let dragDepth = 0;
+
+  const dragsFiles = (event) => Boolean(event.dataTransfer) && Array.from(event.dataTransfer.types || []).indexOf('Files') !== -1;
+  const canDropFile = () => !$('importDialog').open && (!$('uploadDialog').open || upload.stage === 'pick' || upload.stage === 'ready');
+
+  function setDropOver(on) {
+    const inDialog = $('uploadDialog').open;
+    const active = on && canDropFile();
+    $('dropZone').classList.toggle('is-over', active && inDialog);
+    $('uploadCard').classList.toggle('is-over', active && inDialog);
+    $('dropTitle').textContent = active && inDialog ? 'Drop it here' : 'Drag a file here';
+    $('dropVeil').classList.toggle('is-on', active && !inDialog);
+  }
+
+  window.addEventListener('dragenter', (event) => {
+    if (!dragsFiles(event)) return;
+    event.preventDefault();
+    dragDepth++;
+    setDropOver(true);
+  });
+  window.addEventListener('dragover', (event) => {
+    if (!dragsFiles(event)) return;
+    event.preventDefault(); // without this the browser opens the file instead
+    event.dataTransfer.dropEffect = canDropFile() ? 'copy' : 'none';
+  });
+  window.addEventListener('dragleave', (event) => {
+    if (!dragsFiles(event)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) setDropOver(false);
+  });
+  window.addEventListener('drop', (event) => {
+    if (!dragsFiles(event)) return;
+    event.preventDefault();
+    const ok = canDropFile();
+    dragDepth = 0;
+    setDropOver(false);
+    const file = event.dataTransfer.files && event.dataTransfer.files[0];
+    if (!file || !ok) return;
+    openUpload();
+    if ($('uploadDialog').open) readUpload(file);
+  });
+
+  $('uploadOpen').addEventListener('click', openUpload);
+  $('chooseFile').addEventListener('click', () => $('uploadFile').click());
+  $('uploadFile').addEventListener('change', () => {
+    const file = $('uploadFile').files && $('uploadFile').files[0];
+    $('uploadFile').value = '';
+    readUpload(file);
+  });
+  $('fileRemove').addEventListener('click', () => {
+    resetUpload();
+    $('chooseFile').focus();
+  });
+  $('uploadCancel').addEventListener('click', () => $('uploadDialog').close());
+  $('uploadClose').addEventListener('click', () => $('uploadDialog').close());
+  $('uploadForm').addEventListener('submit', addUpload);
+  $('uploadDialog').addEventListener('cancel', (event) => {
+    if (upload.stage === 'adding') event.preventDefault(); // Esc waits until the entries are in
+  });
+  $('uploadDialog').addEventListener('close', () => {
+    upload.run++;
+    if (upload.toast) toast(upload.toast);
+    upload.toast = '';
+  });
+  attachSuggest($('uploadCompany'), 'company');
+
   // ---- Wiring -------------------------------------------------------------
 
   function renderAll() {
@@ -1269,6 +1730,8 @@
   $('addForm').addEventListener('submit', addEntry);
   $('entries').addEventListener('click', onEntriesClick);
   $('entries').addEventListener('submit', onEntriesSubmit);
+  $('entries').addEventListener('change', onApproveChange);
+  $('pagerButtons').addEventListener('click', onPagerClick);
   $('entries').addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !ui.editingId) return;
     const id = ui.editingId;
@@ -1285,7 +1748,9 @@
   });
   document.querySelectorAll('input[name="view"]').forEach((radio) => {
     radio.addEventListener('change', () => {
+      const first = ui.entryPage * PAGE_SIZE[ui.view]; // stay on the entries that were showing
       ui.view = radio.value === 'list' ? 'list' : 'cards';
+      ui.entryPage = Math.floor(first / PAGE_SIZE[ui.view]);
       try { localStorage.setItem(VIEW_KEY, ui.view); } catch (err) { /* applies for this visit */ }
       ui.newId = null;
       renderDay();

@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=7"></script>
+  <script src="js/theme.js?v=9"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +26,10 @@
         <h1>Job Tracker</h1>
       </a>
       <div class="topbar-actions">
+        <button class="help-link" id="uploadOpen" type="button" aria-label="Upload a spreadsheet">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 9l5-5 5 5M5 20h14"/></svg>
+          <span>Upload</span>
+        </button>
         <a class="help-link" id="settingsLink" href="#settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" stroke-width="2.6" stroke-linecap="butt" stroke-dasharray="3.4 3.354"/><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="12" r="2.6"/></svg>
           <span>Settings</span>
@@ -187,13 +191,20 @@
           </form>
 
           <div class="entries-head" id="entriesHead" hidden>
-            <h3 id="entriesTitle">Entries</h3>
+            <div class="entries-title">
+              <h3 id="entriesTitle">Entries</h3>
+              <p class="entries-approved" id="approvedCount"></p>
+            </div>
             <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
               <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
               <label><input type="radio" name="view" value="list"><span>List</span></label>
             </div>
           </div>
           <div id="entries"></div>
+          <nav class="pager" id="entriesPager" aria-label="Pages of entries" hidden>
+            <p class="pager-info" id="pagerInfo" aria-live="polite"></p>
+            <div class="pager-buttons" id="pagerButtons"></div>
+          </nav>
           <p class="empty" id="emptyState" hidden>Nothing logged for this day yet. Add your first entry above.</p>
         </section>
       </div>
@@ -308,12 +319,82 @@
     </form>
   </dialog>
 
+  <!-- Upload a spreadsheet -->
+  <dialog class="dialog upload" id="uploadDialog" aria-labelledby="uploadTitle">
+    <form id="uploadForm" novalidate>
+      <div class="upload-head">
+        <h2 id="uploadTitle">Upload a spreadsheet</h2>
+        <button class="icon-btn" id="uploadClose" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="dialog-note" id="uploadIntro">Adds an entry for every row of a CSV or Excel file, on the row's own date. The sheet needs the columns <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>.</p>
+
+      <div class="dropzone" id="dropZone">
+        <svg class="sheet-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/><path class="sheet-arrow" d="M12 17.5v-6M9.4 13.8L12 11.2l2.6 2.6"/></svg>
+        <p class="drop-title" id="dropTitle">Drag a file here</p>
+        <p class="drop-sub">CSV or Excel (.xlsx)</p>
+        <button class="btn btn-sm" id="chooseFile" type="button" autofocus>Choose a file</button>
+        <input id="uploadFile" type="file" accept=".csv,.xlsx,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </div>
+
+      <div class="upload-file" id="uploadCard" hidden>
+        <span class="file-badge" aria-hidden="true">
+          <svg class="file-sheet" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>
+          <svg class="file-tick" viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </span>
+        <div class="file-text">
+          <p class="file-name" id="fileName"></p>
+          <p class="file-meta" id="fileMeta"></p>
+        </div>
+        <button class="icon-btn" id="fileRemove" type="button" aria-label="Choose another file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <span class="file-bar" aria-hidden="true"><span class="file-bar-fill" id="fileBar"></span></span>
+      </div>
+
+      <div class="upload-ready" id="uploadReady" hidden>
+        <label class="field">
+          <span class="field-label">Company name</span>
+          <input id="uploadCompany" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who is this sheet for?">
+        </label>
+        <p class="field-note">Every entry from this file is saved under this company.</p>
+        <ol class="upload-preview" id="uploadPreview" aria-label="Entries found in the file"></ol>
+        <p class="upload-skipped" id="uploadSkipped" hidden></p>
+      </div>
+
+      <div class="upload-done" id="uploadDone" hidden>
+        <span class="done-mark" id="doneMark" aria-hidden="true">
+          <svg viewBox="0 0 52 52"><circle pathLength="1" cx="26" cy="26" r="23"/><path pathLength="1" d="M15 27l8 8 14-16"/></svg>
+        </span>
+        <p class="done-title" id="doneTitle" role="status"></p>
+        <p class="dialog-note" id="doneNote"></p>
+      </div>
+
+      <p class="field-error" id="uploadError" role="alert" hidden></p>
+      <div class="upload-actions" id="uploadActions">
+        <button class="btn" id="uploadCancel" type="button">Cancel</button>
+        <button class="btn btn-primary" id="uploadSubmit" type="submit" disabled>Add entries</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Shown while a file is dragged over the page -->
+  <div class="drop-veil" id="dropVeil" aria-hidden="true">
+    <div class="drop-veil-card">
+      <svg class="sheet-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/><path class="sheet-arrow" d="M12 17.5v-6M9.4 13.8L12 11.2l2.6 2.6"/></svg>
+      <p class="drop-title">Drop your spreadsheet to upload</p>
+      <p class="drop-sub">CSV or Excel (.xlsx)</p>
+    </div>
+  </div>
+
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
-  <script src="js/pwa.js?v=7"></script>
+  <script src="js/pdf.js?v=9"></script>
+  <script src="js/sheet.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
+  <script src="js/pwa.js?v=9"></script>
 </body>
 </html>

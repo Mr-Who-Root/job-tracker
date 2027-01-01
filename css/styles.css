@@ -208,7 +208,12 @@ a.brand {
   flex: none;
 }
 
-@media (max-width: 479px) {
+button.help-link {
+  background: transparent;
+}
+
+/* Three buttons and the theme switch: their names only fit beside the title on a wide screen. */
+@media (max-width: 679px) {
   .help-link {
     width: 36px;
     padding: 0;
@@ -1316,7 +1321,7 @@ textarea:focus-visible {
   --e-fg: var(--ink);
   --e-bg: var(--surface);
   width: 100%;
-  min-width: 480px;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 0.9375rem;
 }
@@ -1441,6 +1446,832 @@ textarea:focus-visible {
 
 .entry-row.is-editing > td {
   padding: 16px;
+}
+
+/* ---- Approved tick ---------------------------------------------------- */
+
+.entries-title {
+  min-width: 0;
+}
+
+.entries-approved {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.approve {
+  --reach: 24px; /* how far the sparks fly */
+  --ring: 2.3;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 13px 0 6px;
+  border: 1.5px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.entry-meta .approve {
+  margin-left: auto;
+}
+
+.approve:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.is-approved .approve {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.approve-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.approve-box {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--e-fg);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.approve-box svg {
+  width: 13px;
+  height: 13px;
+  stroke: var(--e-bg);
+  stroke-width: 3.2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: opacity 0.12s ease, stroke-dashoffset 0.12s ease;
+}
+
+.approve-input:checked + .approve-box {
+  background: var(--e-fg);
+}
+
+/* The tick is drawn, stroke by stroke, a moment after the circle fills. */
+.approve-input:checked + .approve-box svg {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: opacity 0.01s linear 0.1s, stroke-dashoffset 0.3s cubic-bezier(0.65, 0, 0.35, 1) 0.1s;
+}
+
+/* "Approve" gains its final letter once the entry is ticked. */
+.approve-text {
+  display: inline-flex;
+}
+
+.approve-done {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width 0.25s ease, opacity 0.2s ease;
+}
+
+.approve-input:checked ~ .approve-text .approve-done {
+  max-width: 1em;
+  opacity: 1;
+  transition: max-width 0.25s ease 0.1s, opacity 0.2s ease 0.15s;
+}
+
+.approve-input:focus-visible + .approve-box {
+  outline: 2.5px solid currentColor;
+  outline-offset: 2px;
+}
+
+.approve.is-popping .approve-box {
+  animation: approve-pop 0.55s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+
+.approve.is-popping .approve-box::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: approve-ring 0.6s ease-out 0.12s both;
+}
+
+.approve-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.approve-burst i {
+  position: absolute;
+  top: -3.5px;
+  left: -1.5px;
+  width: 3px;
+  height: 7px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  animation: approve-spark 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.14s both;
+}
+
+.approve-burst i:nth-child(even) {
+  top: -2px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  animation-delay: 0.2s;
+}
+
+.entry.is-cheering {
+  animation: entry-cheer 0.5s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.entry-row.is-cheering > * {
+  animation: row-cheer 1s ease-out;
+}
+
+@keyframes approve-pop {
+  0% { transform: scale(1); }
+  28% { transform: scale(0.72); }
+  62% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+@keyframes approve-ring {
+  from {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(var(--ring));
+  }
+}
+
+@keyframes approve-spark {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--reach) * -0.4)) scale(0.4);
+  }
+  25%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--reach) * -1)) scale(1);
+  }
+}
+
+@keyframes entry-cheer {
+  35% { transform: scale(0.985); }
+  70% { transform: scale(1.01); }
+}
+
+@keyframes row-cheer {
+  from { background-color: color-mix(in srgb, var(--green) 45%, transparent); }
+}
+
+/* In the table the tick stands alone under its column heading, in the green of an approval.
+   Its sparks stay inside the row: anything past the table's edge would add a scrollbar. */
+.entry-table .cell-approved {
+  width: 1%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.approve-bare {
+  --reach: 16px;
+  --ring: 1.6;
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  border: 0;
+  vertical-align: top;
+}
+
+.approve-bare:hover,
+.is-approved .approve-bare {
+  background: none;
+}
+
+.approve-bare .approve-box {
+  width: 24px;
+  height: 24px;
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.approve-bare:hover .approve-box {
+  border-color: var(--ink);
+}
+
+.approve-bare .approve-box svg {
+  width: 14px;
+  height: 14px;
+  stroke: var(--on-light);
+}
+
+.approve-bare .approve-input:checked + .approve-box {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.approve-bare .approve-burst i:nth-child(4n + 1) {
+  background: var(--orange);
+}
+
+.approve-bare .approve-burst i:nth-child(4n + 2) {
+  background: var(--bar);
+}
+
+.approve-bare .approve-burst i:nth-child(4n + 3) {
+  background: var(--maroon);
+}
+
+.approve-bare .approve-burst i:nth-child(4n + 4) {
+  background: var(--green);
+}
+
+/* ---- Pages of entries ------------------------------------------------- */
+
+.pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.pager-info {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-btn {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.page-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.page-btn:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.page-btn[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.page-btn:disabled {
+  border-color: var(--line);
+  background: transparent;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.page-gap {
+  min-width: 20px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.is-turning {
+  animation: page-in 0.25s ease both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- Upload a spreadsheet --------------------------------------------- */
+
+.upload {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.upload form > * {
+  min-width: 0;
+}
+
+.upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upload-head .icon-btn {
+  flex: none;
+}
+
+.dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 26px 18px 22px;
+  overflow: hidden;
+  border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--field);
+  text-align: center;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.dropzone > * {
+  position: relative;
+}
+
+.dropzone .btn {
+  margin-top: 12px;
+  transition: opacity 0.2s ease, background-color 0.15s ease;
+}
+
+.sheet-icon {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 6px;
+  stroke-width: 1.5;
+  animation: sheet-float 3.2s ease-in-out infinite;
+  transition: color 0.2s ease;
+}
+
+.drop-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.drop-sub {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* A file is held over the drop area: it swells, stripes run across it and the arrow hops. */
+.dropzone.is-over {
+  border-style: solid;
+  border-color: var(--bar);
+  background-color: color-mix(in srgb, var(--bar) 10%, var(--field));
+  transform: scale(1.025);
+}
+
+.dropzone.is-over::before {
+  content: "";
+  position: absolute;
+  inset: 0 -34px 0 0;
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bar) 13%, transparent) 0 12px, transparent 12px 24px);
+  animation: stripes-run 0.7s linear infinite;
+}
+
+.dropzone.is-over .btn {
+  opacity: 0.3;
+}
+
+.is-over .sheet-icon,
+.drop-veil .sheet-icon {
+  color: var(--bar);
+  animation: sheet-lift 0.3s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.is-over .sheet-arrow,
+.drop-veil.is-on .sheet-arrow {
+  animation: arrow-hop 0.7s ease-in-out infinite;
+}
+
+@keyframes sheet-float {
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes sheet-lift {
+  to { transform: translateY(-3px) scale(1.12); }
+}
+
+@keyframes arrow-hop {
+  50% { transform: translateY(-3.5px); }
+}
+
+@keyframes stripes-run {
+  to { transform: translateX(-33.94px); }
+}
+
+/* The veil over the page while a file is dragged in from outside. */
+.drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+}
+
+.drop-veil.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+
+.drop-veil-card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(460px, 100%);
+  padding: 44px 24px;
+  border: 2.5px dashed var(--bar);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  text-align: center;
+  transform: scale(0.92);
+  transition: transform 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.drop-veil.is-on .drop-veil-card {
+  transform: scale(1);
+  animation: veil-pulse 1.4s ease-out infinite;
+}
+
+.drop-veil .sheet-icon {
+  width: 64px;
+  height: 64px;
+}
+
+@keyframes veil-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bar) 45%, transparent); }
+  to { box-shadow: 0 0 0 22px transparent; }
+}
+
+/* The chosen file: being read, ready, or going in. */
+.upload-file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 18px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+  animation: page-in 0.3s ease both;
+  transition: border-color 0.2s ease;
+}
+
+.upload-file.is-over {
+  border-color: var(--bar);
+}
+
+.upload-file > * {
+  position: relative;
+}
+
+.file-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bar) 16%, transparent);
+  color: var(--bar);
+}
+
+.file-sheet {
+  width: 22px;
+  height: 22px;
+}
+
+.file-tick {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 20px;
+  height: 20px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--on-light);
+  stroke-width: 3.6;
+  transform: scale(0);
+}
+
+.file-tick path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.is-ready .file-tick,
+.is-adding .file-tick {
+  transform: scale(1);
+  transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.is-ready .file-tick path,
+.is-adding .file-tick path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.3s ease 0.2s;
+}
+
+.file-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.is-reading .file-bar,
+.is-adding .file-bar {
+  opacity: 1;
+}
+
+.file-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bar);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+
+/* Reading: the bar sweeps from side to side, a light passes over the card and the sheet pulses. */
+.is-reading .file-bar-fill {
+  width: 40%;
+  transform: none;
+  animation: bar-sweep 1s ease-in-out infinite;
+}
+
+.upload-file.is-reading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--bar) 16%, transparent) 50%, transparent 70%);
+  animation: sheen-pass 1.1s linear infinite;
+}
+
+.is-reading .file-sheet {
+  animation: sheet-read 0.9s ease-in-out infinite;
+}
+
+@keyframes bar-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@keyframes sheen-pass {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes sheet-read {
+  50% { transform: scale(0.86); opacity: 0.6; }
+}
+
+.upload-ready {
+  display: grid;
+  gap: 10px;
+  animation: page-in 0.3s ease 0.05s both;
+}
+
+.upload-ready .field-note {
+  margin-top: -4px;
+}
+
+.upload-preview {
+  max-height: 188px;
+  overflow-y: auto;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--field);
+}
+
+.upload-preview li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+  animation: page-in 0.3s ease both;
+  animation-delay: calc(var(--i, 0) * 35ms + 100ms);
+}
+
+.upload-preview li:last-child {
+  border-bottom: 0;
+}
+
+.preview-date {
+  flex: none;
+  min-width: 10ch;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.upload-preview .tag {
+  flex: none;
+  min-height: 24px;
+  max-width: 40%;
+  padding: 0 9px;
+  font-size: 0.8125rem;
+}
+
+.preview-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-more,
+.upload-skipped {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.upload-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.upload-actions .btn-primary {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Done: the circle is drawn and fills, the tick is drawn inside it, and sparks fly. */
+.upload-done {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px 0 10px;
+  text-align: center;
+}
+
+.done-mark {
+  --reach: 58px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 12px;
+  animation: done-pop 0.5s cubic-bezier(0.3, 0.7, 0.3, 1) 0.45s both;
+}
+
+.done-mark svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 3;
+}
+
+.done-mark circle {
+  stroke: var(--green);
+  stroke-dasharray: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: done-draw 0.5s cubic-bezier(0.65, 0, 0.35, 1) both, done-fill 0.3s ease 0.4s both;
+}
+
+.done-mark path {
+  stroke: var(--on-light);
+  stroke-width: 4;
+  stroke-dasharray: 1;
+  animation: done-draw 0.3s cubic-bezier(0.65, 0, 0.35, 1) 0.6s both;
+}
+
+.done-mark .approve-burst i {
+  width: 4px;
+  height: 11px;
+  top: -5.5px;
+  left: -2px;
+  animation-delay: 0.6s;
+}
+
+.done-mark .approve-burst i:nth-child(even) {
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  animation-delay: 0.68s;
+}
+
+.done-mark .approve-burst i:nth-child(4n + 1) {
+  background: var(--orange);
+}
+
+.done-mark .approve-burst i:nth-child(4n + 2) {
+  background: var(--bar);
+}
+
+.done-mark .approve-burst i:nth-child(4n + 3) {
+  background: var(--green);
+}
+
+.done-mark .approve-burst i:nth-child(4n + 4) {
+  background: var(--maroon);
+}
+
+.done-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  animation: page-in 0.3s ease 0.55s both;
+}
+
+.upload-done .dialog-note {
+  animation: page-in 0.3s ease 0.65s both;
+}
+
+@keyframes done-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes done-fill {
+  from { fill: transparent; }
+  to { fill: var(--green); }
+}
+
+@keyframes done-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
 }
 
 /* ---- Search ----------------------------------------------------------- */
@@ -1993,6 +2824,11 @@ fieldset > legend.field-label {
   .stats {
     grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   }
+
+  .pager {
+    flex-direction: row;
+    justify-content: space-between;
+  }
 }
 
 /* ---- Narrow phones ---------------------------------------------------- */
@@ -2007,6 +2843,16 @@ fieldset > legend.field-label {
     gap: 6px;
   }
 
+  .topbar-inner {
+    gap: 8px;
+  }
+
+  .help-link {
+    min-width: 34px;
+    width: 34px;
+    height: 34px;
+  }
+
   .brand {
     gap: 8px;
   }
@@ -2017,6 +2863,17 @@ fieldset > legend.field-label {
 
   .cal-adjacent {
     font-size: 1.1rem;
+  }
+}
+
+/* The smallest phones have room for the mark or the name beside the buttons, not both. */
+@media (max-width: 339px) {
+  .brand h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

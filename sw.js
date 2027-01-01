@@ -18,6 +18,7 @@ const CORE = [
   'css/styles.css',
   'js/theme.js',
   'js/pdf.js',
+  'js/sheet.js',
   'js/app.js',
   'js/pwa.js',
   'vendor/jspdf.umd.min.js',

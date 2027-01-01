@@ -9,9 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <script src="js/theme.js?v=7"></script>
+  <script src="js/theme.js?v=9"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 <body>
   <header class="topbar">
@@ -140,6 +140,14 @@
           <p>Only the company name is required. Repeat for every piece of work that day; the number beside the date keeps count. The company list appears once you have saved at least one entry.</p>
           <p>A type you typed yourself is remembered: it is offered in the list from then on, after the four standard ones. Capital letters do not matter, so typing “reel” is saved as “Reel”.</p>
           <p class="help-tip">Entries are stored the moment you save them. While typing a description, <span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span> (<span class="keys"><kbd>⌘</kbd> + <kbd>Enter</kbd></span> on a Mac) saves without reaching for the button.</p>
+          <h4 id="upload">Add many entries from a spreadsheet</h4>
+          <ol class="help-list">
+            <li>Press <strong>Upload</strong> in the top bar, then choose a CSV or Excel (.xlsx) file. You can also drag the file onto the page.</li>
+            <li>The sheet needs a heading row with <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>. Each row becomes one entry on its own date: the format is saved as the type and the title as the description.</li>
+            <li>Type the <strong>Company name</strong>. Every entry from that file is saved under it, so use one file per company.</li>
+            <li>Check the list of entries found, then press <strong>Add entries</strong>.</li>
+          </ol>
+          <p>Rows with a date but no format or title are left out. Uploading the same file twice adds nothing the second time. Dates written like 02/01/2027 are read as day first (2 January).</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
@@ -171,6 +179,10 @@
             <li><strong>List</strong> shows the same entries as a table with one row each: company, type and description.</li>
           </ol>
           <p>Everything works the same in both views, and your choice is remembered. On a narrow phone the table can be swiped sideways.</p>
+          <h4>Mark an entry as approved</h4>
+          <p>Every entry can be ticked as approved. On a card, press <strong>Approve</strong> beside the type and it changes to <strong>Approved</strong>; in the list, press the circle in the <strong>Approved</strong> column. Press again to take the tick off. The line under <strong>Entries</strong> counts how many of the day's entries are approved.</p>
+          <h4>Days with many entries</h4>
+          <p>Cards show five entries at a time and the list shows ten. Use the page numbers and arrows below the entries to see the rest.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
@@ -451,6 +463,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
-  <script src="js/pwa.js?v=7"></script>
+  <script src="js/pwa.js?v=9"></script>
 </body>
 </html>
