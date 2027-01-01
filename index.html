@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=9"></script>
+  <script src="js/theme.js?v=10"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -223,8 +223,8 @@
       <div class="settings-grid">
         <!-- PDF export -->
         <section class="panel export" aria-labelledby="exportTitle">
-          <h2 id="exportTitle">Export PDF</h2>
-          <p class="panel-sub">A report with your name, designation and the entries as a table. Choose the period and the columns you need.</p>
+          <h2 id="exportTitle">Export a report</h2>
+          <p class="panel-sub">A PDF on the company letterhead with the entries as a table, or a CSV file for a spreadsheet. Choose the period, the company and the columns you need.</p>
           <fieldset>
             <legend class="field-label">Period</legend>
             <div class="pills">
@@ -249,13 +249,23 @@
               <input id="customTo" type="date">
             </label>
           </div>
+          <label class="field">
+            <span class="field-label">Company</span>
+            <select id="exportCompany">
+              <option value="">All companies</option>
+            </select>
+          </label>
           <fieldset>
             <legend class="field-label">Columns in the report</legend>
             <div class="checks">
-              <label class="check"><input type="checkbox" name="pdfField" value="type" checked><span>Type</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="date" checked><span>Date</span></label>
               <label class="check"><input type="checkbox" name="pdfField" value="description" checked><span>Description</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="type" checked><span>Type</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="company"><span>Company</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="uploadDate"><span>Upload date</span></label>
+              <label class="check"><input type="checkbox" name="pdfField" value="approved"><span>Approved</span></label>
             </div>
-            <p class="field-note">The company name is always included.</p>
+            <p class="field-note">The company is named at the top of the PDF, so its column is only needed when a report covers all companies.</p>
           </fieldset>
           <div class="range-summary" aria-live="polite">
             <p class="range-label" id="rangeLabel"></p>
@@ -265,6 +275,10 @@
             <button class="btn btn-primary" id="downloadPdf" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
               Download PDF
+            </button>
+            <button class="btn" id="downloadCsv" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+              Download CSV
             </button>
             <button class="btn" id="sharePdf" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="17.5" cy="18" r="2.5"/><path d="M8.7 10.8l6.6-3.6M8.7 13.2l6.6 3.6"/></svg>
@@ -392,9 +406,9 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=9"></script>
-  <script src="js/sheet.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
-  <script src="js/pwa.js?v=9"></script>
+  <script src="js/pdf.js?v=10"></script>
+  <script src="js/sheet.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
+  <script src="js/pwa.js?v=10"></script>
 </body>
 </html>

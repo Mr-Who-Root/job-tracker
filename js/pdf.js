@@ -1,6 +1,6 @@
 /*
- * Job Tracker — PDF report builder.
- * Pure function of its inputs so it runs the same in the browser and in Node (for tests).
+ * Job Tracker — report builder: the PDF, laid out on the letterhead, and the same data as CSV.
+ * Pure functions of their inputs so they run the same in the browser and in Node (for tests).
  */
 (function (root) {
   'use strict';
@@ -8,18 +8,26 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  var INK = [22, 22, 22];
-  var CREAM = [236, 234, 225];
-  var MUTED = [112, 110, 101];
-  var LINE = [216, 213, 202];
+  // Colours taken from the letterhead: the navy and green of the logo, and a soft lavender tint.
+  var NAVY = [39, 42, 116];
+  var GREEN = [150, 200, 62];
+  var TEXT = [44, 47, 54];
+  var MUTED = [108, 111, 124];
+  var LINE = [212, 214, 230];
+  var TINT = [241, 242, 249];
   var WHITE = [255, 255, 255];
-  var PALETTE = [[140, 74, 78], [207, 67, 38], [169, 171, 234], [169, 212, 142], [52, 52, 52]];
 
+  // A4, in millimetres. The letterhead's bands run the full width of the page: the header at the
+  // top, the footer at the bottom, and the watermark in the middle of the sheet.
   var PAGE_W = 210;
   var PAGE_H = 297;
-  var MARGIN = 14;
+  var MARGIN = 15;
+  var HEADER_H = PAGE_W * 352 / 1860;
+  var FOOTER_H = PAGE_W * 169 / 1860;
+  var WATERMARK = 111.6;
 
   var TITLES = { day: 'Daily Report', week: 'Weekly Report', month: 'Monthly Report', custom: 'Custom Report' };
+  var EVERYONE = 'All companies';
 
   // Characters the built-in PDF fonts can draw (Windows-1252) beyond Latin-1.
   var CP1252_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
@@ -47,13 +55,7 @@
     return shortDate(from, a.getFullYear() !== b.getFullYear()) + ' – ' + shortDate(to);
   }
 
-  function dayCount(from, to) {
-    return Math.round((parseKey(to) - parseKey(from)) / 86400000) + 1;
-  }
 
-  function plural(n, word, pluralWord) {
-    return n + ' ' + (n === 1 ? word : pluralWord || word + 's');
-  }
 
   // The standard PDF fonts cannot draw characters outside Windows-1252.
   function safe(text) {
@@ -81,21 +83,86 @@
     return line.replace(/\s+$/, '') + '\u2026';
   }
 
-  function fileName(report) {
-    if (report.kind === 'day' || report.from === report.to) return 'job-tracker_' + report.from + '.pdf';
-    if (report.kind === 'month') return 'job-tracker_' + report.from.slice(0, 7) + '.pdf';
-    return 'job-tracker_' + report.kind + '_' + report.from + '_to_' + report.to + '.pdf';
+  // "Acme Foods" on 1 January is "Acme-Foods_2027-01-01.pdf": the company, then the date or dates.
+  function fileName(report, extension) {
+    var who = String(report.company || EVERYONE)
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().replace(/\s+/g, '-').replace(/^\.+/, '').slice(0, 60) || 'Report';
+    var when = report.from + '_to_' + report.to;
+    if (report.kind === 'day' || report.from === report.to) when = report.from;
+    else if (report.kind === 'month') when = report.from.slice(0, 7);
+    return who + '_' + when + '.' + (extension || 'pdf');
+  }
+
+  // The columns of the report, in order: the ones that are ticked, no more and no fewer. The
+  // description stands where the company used to, and the company is named in the heading.
+  function columnsFor(report) {
+    var chosen = report.fields || {};
+    var columns = [{ key: 'index', title: '#', width: 9 }];
+    if (chosen.date !== false) columns.push({ key: 'date', title: 'Date', width: 26 });
+    if (chosen.company !== false) columns.push({ key: 'company', title: 'Company', width: 32 });
+    if (chosen.description !== false) columns.push({ key: 'description', title: 'Description', width: 0 });
+    if (chosen.type !== false) columns.push({ key: 'type', title: 'Type', width: 24 });
+    if (chosen.uploadDate !== false) columns.push({ key: 'uploadDate', title: 'Upload date', width: 26 });
+    if (chosen.approved !== false) columns.push({ key: 'approved', title: 'Approved', width: 19 });
+    return columns;
+  }
+
+  // Every entry of the report as one list, each with the date it belongs to.
+  function rowsOf(report) {
+    var rows = [];
+    report.days.forEach(function (day) {
+      day.entries.forEach(function (entry) { rows.push({ date: day.date, entry: entry }); });
+    });
+    return rows;
+  }
+
+  // How many entries there are of each type, as [[type, count], ...]: the standard types first,
+  // in their usual order, then the others with the most used first. Types with none are left out.
+  function typeCounts(report) {
+    var counts = {};
+    rowsOf(report).forEach(function (row) {
+      var type = String(row.entry.type || '').trim();
+      if (type) counts[type] = (counts[type] || 0) + 1;
+    });
+    var listed = (report.typeOrder || []).filter(function (type) { return counts[type]; });
+    var extra = Object.keys(counts).filter(function (type) { return listed.indexOf(type) === -1; })
+      .sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    return listed.concat(extra).map(function (type) { return [type, counts[type]]; });
+  }
+
+  /**
+   * The same report as a CSV file (text). Dates are written year first (2027-01-31), which every
+   * spreadsheet reads the same way. The file can be uploaded back into the app.
+   */
+  function buildCsv(report) {
+    var columns = columnsFor(report).filter(function (column) { return column.key !== 'index'; });
+    var quote = function (value) {
+      var text = String(value == null ? '' : value).replace(/\r\n?/g, '\n');
+      return /[",\n]/.test(text) || /^\s|\s$/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    var lines = [columns.map(function (column) { return column.title; })];
+    rowsOf(report).forEach(function (row) {
+      lines.push(columns.map(function (column) {
+        if (column.key === 'date') return row.date;
+        if (column.key === 'approved') return row.entry.approved ? 'Yes' : 'No';
+        return row.entry[column.key];
+      }));
+    });
+    // The mark at the start tells Excel the file is UTF-8, so accents and other scripts survive.
+    return '\uFEFF' + lines.map(function (line) { return line.map(quote).join(','); }).join('\r\n') + '\r\n';
   }
 
   /**
    * lib:    { jsPDF, autoTable? }
    * report: { kind, from, to, profile: {name, designation}, generatedAt,
-   *           days: [{date, entries: [{company, type, description}]}],
-   *           fields?: {type, description} — set one to false to leave that column out,
-   *           typeOrder?: [type, ...] — types always listed in the summary, in this order }
+   *           company?: the one company the report is for; empty for all of them,
+   *           days: [{date, entries: [{company, type, description, approved, uploadDate}]}],
+   *           fields?: {date, description, type, company, uploadDate, approved} — false leaves that column out,
+   *           typeOrder?: [type, ...] — the order the standard types are listed in,
+   *           letterhead?: {header, footer, watermark} — JPEG images as data URLs }
    */
   function buildReport(lib, report) {
-    var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    var doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
     var table = function (opts) {
       if (typeof doc.autoTable === 'function') doc.autoTable(opts);
       else lib.autoTable(doc, opts);
@@ -105,268 +172,150 @@
     var period = periodLabel(report.kind, report.from, report.to);
     var name = safe(report.profile.name).trim() || 'Unnamed';
     var designation = safe(report.profile.designation).trim();
-    var days = report.days.filter(function (d) { return d.entries.length > 0; });
-    var total = days.reduce(function (n, d) { return n + d.entries.length; }, 0);
+    var company = safe(report.company).trim() || EVERYONE;
+    var rows = rowsOf(report);
     var generated = report.generatedAt || new Date();
-    var isSingleDay = report.from === report.to;
-
-    // Optional columns. The company is always shown; anything not switched off is included.
-    var chosen = report.fields || {};
-    var show = { type: chosen.type !== false, description: chosen.description !== false };
+    var art = report.letterhead || {};
     var right = PAGE_W - MARGIN;
+    var width = PAGE_W - 2 * MARGIN;
+    // Without the letterhead's images the page keeps ordinary margins.
+    var topEdge = art.header ? HEADER_H : 10;
+    var bottomEdge = art.footer ? FOOTER_H : 6;
 
-    doc.setProperties({ title: 'Job Tracker – ' + title + ' – ' + period, subject: title, author: name, creator: 'Job Tracker' });
+    doc.setProperties({ title: company + ' – ' + title + ' – ' + period, subject: title, author: name, creator: 'Job Tracker' });
 
-    // ---- Header band ------------------------------------------------------
-    doc.setFillColor.apply(doc, INK);
-    doc.rect(0, 0, PAGE_W, 42, 'F');
-    var seg = PAGE_W / PALETTE.length;
-    PALETTE.forEach(function (c, i) {
-      doc.setFillColor.apply(doc, c);
-      doc.rect(i * seg, 42, seg + 0.2, 2.4, 'F');
-    });
+    // ---- Letterhead -------------------------------------------------------
+    // Painted first on every page so the text sits on top of the watermark.
+    var paintLetterhead = function () {
+      if (art.watermark) doc.addImage(art.watermark, 'JPEG', (PAGE_W - WATERMARK) / 2, (PAGE_H - WATERMARK) / 2, WATERMARK, WATERMARK, 'lh-watermark', 'FAST');
+      if (art.header) doc.addImage(art.header, 'JPEG', 0, 0, PAGE_W, HEADER_H, 'lh-header', 'FAST');
+      if (art.footer) doc.addImage(art.footer, 'JPEG', 0, PAGE_H - FOOTER_H, PAGE_W, FOOTER_H, 'lh-footer', 'FAST');
+    };
+    paintLetterhead();
 
+    // ---- Heading: what kind of report, and for whom -------------------------
+    var y = topEdge + 9;
+    doc.setFillColor.apply(doc, GREEN);
+    doc.rect(MARGIN, y - 3.2, 1.6, 12.4, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.setTextColor.apply(doc, CREAM);
-    doc.text('JOB TRACKER', MARGIN, 16, { charSpace: 1.1 });
-    doc.setFontSize(26);
-    doc.setTextColor.apply(doc, WHITE);
-    doc.text(title, MARGIN, 30.5);
+    doc.setFontSize(8);
+    doc.setTextColor.apply(doc, MUTED);
+    doc.text(fitLine(doc, (title + '  \u00B7  ' + period).toUpperCase(), width - 30), MARGIN + 5, y, { charSpace: 0.8 });
+    doc.setFontSize(20);
+    doc.setTextColor.apply(doc, NAVY);
+    doc.text(fitLine(doc, company, width - 5), MARGIN + 5, y + 8.4);
 
-    doc.setFontSize(7.5);
-    doc.setTextColor(170, 168, 158);
-    // Letter-spacing is not included in jsPDF's right-align maths, so place it by hand.
-    var genLabel = 'GENERATED';
-    doc.text(genLabel, right - doc.getTextWidth(genLabel) - 0.6 * (genLabel.length - 1), 16, { charSpace: 0.6 });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor.apply(doc, CREAM);
-    var hh = String(generated.getHours()).padStart(2, '0');
-    var mm = String(generated.getMinutes()).padStart(2, '0');
-    doc.text(generated.getDate() + ' ' + MONTHS[generated.getMonth()].slice(0, 3) + ' ' + generated.getFullYear() + ', ' + hh + ':' + mm, right, 22, { align: 'right' });
+    y += 11;
 
-    // ---- Info block -------------------------------------------------------
-    var cols = [MARGIN, 92, 162];
-    var label = function (text, x) {
+    // ---- Entries by type: "Post: 3", "Reel: 2", … ----------------------------
+    var types = typeCounts(report);
+    if (types.length) {
+      y += 6.5;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5);
+      doc.setFontSize(7);
       doc.setTextColor.apply(doc, MUTED);
-      doc.text(text, x, 56.5, { charSpace: 0.6 });
-    };
-    var value = function (text, x, maxWidth, size) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(size || 12);
-      doc.setTextColor.apply(doc, INK);
-      doc.text(fitLine(doc, text, maxWidth), x, 63.5);
-    };
-    var sub = function (text, x, maxWidth) {
-      if (!text) return;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9.5);
-      doc.setTextColor.apply(doc, MUTED);
-      doc.text(fitLine(doc, text, maxWidth), x, 69);
-    };
-
-    label('PREPARED BY', cols[0]);
-    value(name, cols[0], cols[1] - cols[0] - 6, 13);
-    sub(designation, cols[0], cols[1] - cols[0] - 6);
-
-    label(isSingleDay ? 'DATE' : 'PERIOD', cols[1]);
-    value(period, cols[1], cols[2] - cols[1] - 5, 11.5);
-    sub(isSingleDay ? '' : days.length + ' of ' + plural(dayCount(report.from, report.to), 'day') + ' logged', cols[1], cols[2] - cols[1] - 5);
-
-    label('ENTRIES', cols[2]);
-    value(String(total), cols[2], right - cols[2], 13);
-
-    doc.setDrawColor.apply(doc, LINE);
-    doc.setLineWidth(0.3);
-    doc.line(MARGIN, 75, right, 75);
-
-    // ---- Entries by type ----------------------------------------------------
-    // A row of small tiles counting the entries of each type in the period. It follows the
-    // Type column: leave that out and the summary goes with it.
-    var tableTop = 81;
-    if (show.type && total) {
-      var counts = {};
-      days.forEach(function (d) {
-        d.entries.forEach(function (entry) {
-          var type = safe(entry.type).trim();
-          if (type) counts[type] = (counts[type] || 0) + 1;
-        });
-      });
-      var listed = (report.typeOrder || []).map(function (type) { return safe(type).trim(); }).filter(Boolean);
-      var extra = Object.keys(counts).filter(function (type) { return listed.indexOf(type) === -1; })
-        .sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
-      var types = listed.concat(extra);
-
-      if (types.length) {
-        var PER_ROW = 6;
-        var GAP = 3;
-        var TILE_W = (PAGE_W - 2 * MARGIN - GAP * (PER_ROW - 1)) / PER_ROW;
-        var TILE_H = 13;
+      doc.text('ENTRIES BY TYPE', MARGIN, y, { charSpace: 0.5 });
+      y += 2.8;
+      var CHIP_H = 6.6;
+      var GAP = 2.4;
+      var x = MARGIN;
+      doc.setFontSize(9);
+      types.forEach(function (pair) {
+        var label = fitLine(doc, safe(pair[0]).trim(), 60) + ': ';
+        doc.setFont('helvetica', 'normal');
+        var labelWidth = doc.getTextWidth(label);
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor.apply(doc, MUTED);
-        doc.text('ENTRIES BY TYPE', MARGIN, 82, { charSpace: 0.6 });
-        types.forEach(function (type, i) {
-          var x = MARGIN + (i % PER_ROW) * (TILE_W + GAP);
-          var y = 85 + Math.floor(i / PER_ROW) * (TILE_H + GAP);
-          doc.setFillColor.apply(doc, CREAM);
-          doc.roundedRect(x, y, TILE_W, TILE_H, 1.6, 1.6, 'F');
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(6.5);
-          doc.setTextColor.apply(doc, MUTED);
-          doc.text(fitLine(doc, type.toUpperCase(), TILE_W - 6), x + 3, y + 4.8);
-          doc.setFontSize(12);
-          doc.setTextColor.apply(doc, INK);
-          doc.text(String(counts[type] || 0), x + 3, y + 10.4);
-        });
-        var rows = Math.ceil(types.length / PER_ROW);
-        tableTop = 85 + rows * TILE_H + (rows - 1) * GAP + 6;
-      }
+        var chipWidth = labelWidth + doc.getTextWidth(String(pair[1])) + 6;
+        if (x + chipWidth > right + 0.1) {
+          x = MARGIN;
+          y += CHIP_H + GAP;
+        }
+        doc.setFillColor.apply(doc, WHITE);
+        doc.setDrawColor.apply(doc, LINE);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(x, y, chipWidth, CHIP_H, CHIP_H / 2, CHIP_H / 2, 'FD');
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor.apply(doc, TEXT);
+        doc.text(label, x + 3, y + CHIP_H / 2 + 1.15);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor.apply(doc, NAVY);
+        doc.text(String(pair[1]), x + 3 + labelWidth, y + CHIP_H / 2 + 1.15);
+        x += chipWidth + GAP;
+      });
+      y += CHIP_H;
     }
 
-    // ---- Table ------------------------------------------------------------
-    // One table per day so a date heading is never left alone at the foot of a page.
-    // The column header bar and page chrome are drawn afterwards, once the page count is known.
-    var COLUMNS = [{ key: 'index', title: '#', width: 10 }, { key: 'company', title: 'Company', width: 46 }];
-    if (show.type) COLUMNS.push({ key: 'type', title: 'Type', width: 28 });
-    if (show.description) COLUMNS.push({ key: 'description', title: 'Description', width: 0 });
-    // The description takes whatever width is left; without it the company column does.
-    var flexible = show.description ? COLUMNS[COLUMNS.length - 1] : COLUMNS[1];
-    flexible.width = 0;
-    flexible.width = PAGE_W - 2 * MARGIN - COLUMNS.reduce(function (sum, column) { return sum + column.width; }, 0);
-
-    var PAD = { top: 3.2, right: 3, bottom: 3.2, left: 3 };
-    var HEAD_H = 9.4;
-    var FIRST_TOP = tableTop;
-    var NEXT_TOP = 22;
-    var BOTTOM = 20;
-    var LINE_H = (10 * 1.15) / (72 / 25.4);
-    var GROUP_H = (9.5 * 1.15) / (72 / 25.4) + PAD.top + PAD.bottom;
-
-    // Height of an entry's row: the tallest of its wrapping text columns.
-    var rowHeight = function (entry) {
-      var lines = 1;
-      doc.setFontSize(10);
-      COLUMNS.forEach(function (column) {
-        if (column.key !== 'company' && column.key !== 'description') return;
-        doc.setFont('helvetica', column.key === 'company' ? 'bold' : 'normal');
-        var text = safe(entry[column.key]).trim() || '-';
-        lines = Math.max(lines, doc.splitTextToSize(text, column.width - PAD.left - PAD.right).length);
-      });
-      return lines * LINE_H + PAD.top + PAD.bottom;
-    };
+    // ---- The entries, as a table --------------------------------------------
+    var COLUMNS = columnsFor(report);
+    // The description takes whatever width the others leave; without it they share the page.
+    var spare = width - COLUMNS.reduce(function (sum, column) { return sum + column.width; }, 0);
+    var flexible = COLUMNS.filter(function (column) { return column.key === 'description'; });
+    if (!flexible.length) flexible = COLUMNS.length > 1 ? COLUMNS.slice(1) : COLUMNS;
+    flexible.forEach(function (column) { column.width += spare / flexible.length; });
 
     var columnStyles = {};
     COLUMNS.forEach(function (column, i) {
       columnStyles[i] = { cellWidth: column.width };
       if (column.key === 'index') columnStyles[i].textColor = MUTED;
-      if (column.key === 'company') columnStyles[i].fontStyle = 'bold';
     });
 
-    var tableOptions = function (startY, body) {
-      return {
-        startY: startY,
-        margin: { top: NEXT_TOP + HEAD_H, right: MARGIN, bottom: BOTTOM, left: MARGIN },
-        body: body,
-        theme: 'plain',
-        showHead: 'never',
-        rowPageBreak: 'avoid',
-        styles: { font: 'helvetica', fontSize: 10, textColor: INK, cellPadding: PAD, overflow: 'linebreak', valign: 'top', lineColor: LINE },
-        bodyStyles: { lineWidth: { bottom: 0.2 } },
-        columnStyles: columnStyles,
-        // The entry count sits at the right-hand end of each date heading.
-        didDrawCell: function (data) {
-          var note = data.cell.raw && data.cell.raw.groupNote;
-          if (!note) return;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(8.5);
-          doc.setTextColor.apply(doc, MUTED);
-          doc.text(note, data.cell.x + data.cell.width - PAD.right, data.cell.y + data.cell.height / 2, { align: 'right', baseline: 'middle' });
-        }
-      };
-    };
-
     var blank = function () { return { content: '\u2014', styles: { textColor: MUTED } }; };
-    var cellFor = function (key, entry, index) {
+    var cellFor = function (key, row, index) {
+      var entry = row.entry;
       if (key === 'index') return String(index + 1).padStart(2, '0');
-      if (key === 'company') return safe(entry.company).trim() || '\u2014';
+      if (key === 'date') return shortDate(row.date);
+      if (key === 'uploadDate') return entry.uploadDate ? shortDate(entry.uploadDate) : blank();
+      if (key === 'approved') {
+        return entry.approved
+          ? { content: 'Yes', styles: { textColor: [58, 125, 20], fontStyle: 'bold' } }
+          : { content: 'No', styles: { textColor: MUTED } };
+      }
       return safe(entry[key]).trim() || blank();
     };
 
-    var y = FIRST_TOP + HEAD_H;
-    if (!days.length) {
-      table(tableOptions(y, [[{ content: 'No entries recorded for this period.', colSpan: COLUMNS.length, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]]));
+    var body = rows.map(function (row, i) {
+      return COLUMNS.map(function (column) { return cellFor(column.key, row, i); });
+    });
+    if (!body.length) {
+      body.push([{ content: 'No entries recorded for this period.', colSpan: COLUMNS.length, styles: { halign: 'center', textColor: MUTED, cellPadding: 8 } }]);
     }
-    days.forEach(function (day) {
-      var body = [];
-      if (!isSingleDay) {
-        if (y + GROUP_H + rowHeight(day.entries[0]) + 1 > PAGE_H - BOTTOM) {
-          doc.addPage();
-          y = NEXT_TOP + HEAD_H;
-        }
-        body.push([{
-          content: longDate(day.date),
-          colSpan: COLUMNS.length,
-          groupNote: plural(day.entries.length, 'entry', 'entries'),
-          styles: { fillColor: CREAM, fontStyle: 'bold', fontSize: 9.5, textColor: INK }
-        }]);
+
+    table({
+      startY: y + 6,
+      margin: { top: topEdge + 6, right: MARGIN, bottom: bottomEdge + 11, left: MARGIN },
+      head: [COLUMNS.map(function (column) { return column.title; })],
+      body: body,
+      theme: 'plain',
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 9.5, textColor: TEXT, cellPadding: { top: 2.7, right: 2.6, bottom: 2.7, left: 2.6 }, overflow: 'linebreak', valign: 'top', lineColor: LINE },
+      headStyles: { fillColor: NAVY, textColor: WHITE, fontStyle: 'bold', fontSize: 8.5, valign: 'middle' },
+      bodyStyles: { lineWidth: { bottom: 0.2 } },
+      columnStyles: columnStyles,
+      willDrawPage: function (data) {
+        if (data.pageNumber > 1) paintLetterhead();
       }
-      day.entries.forEach(function (entry, i) {
-        body.push(COLUMNS.map(function (column) { return cellFor(column.key, entry, i); }));
-      });
-      table(tableOptions(y, body));
-      y = doc.lastAutoTable.finalY;
     });
 
-    // ---- Page chrome: column header, continuation header, footer ----------
+    // ---- Foot of each page: who made it, when, and the page number -----------
     var pages = doc.getNumberOfPages();
-    var signature = 'Job Tracker  \u00B7  ' + name + (designation ? ', ' + designation : '');
+    var hh = String(generated.getHours()).padStart(2, '0');
+    var mm = String(generated.getMinutes()).padStart(2, '0');
+    var signature = name + (designation ? ', ' + designation : '') + '  \u00B7  Generated ' +
+      generated.getDate() + ' ' + MONTHS[generated.getMonth()].slice(0, 3) + ' ' + generated.getFullYear() + ', ' + hh + ':' + mm;
     for (var p = 1; p <= pages; p++) {
       doc.setPage(p);
-
-      if (p > 1) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(9);
-        doc.setTextColor.apply(doc, INK);
-        doc.text(title, MARGIN, 13);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor.apply(doc, MUTED);
-        doc.text(period, right, 13, { align: 'right' });
-        doc.setDrawColor.apply(doc, LINE);
-        doc.setLineWidth(0.3);
-        doc.line(MARGIN, 16.5, right, 16.5);
-      }
-
-      var headY = p === 1 ? FIRST_TOP : NEXT_TOP;
-      doc.setFillColor.apply(doc, INK);
-      doc.rect(MARGIN, headY, PAGE_W - 2 * MARGIN, HEAD_H, 'F');
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5);
-      doc.setTextColor.apply(doc, WHITE);
-      var baseline = headY + HEAD_H / 2 + 1.05;
-      var x = MARGIN;
-      COLUMNS.forEach(function (column) {
-        doc.text(column.title, x + PAD.left, baseline);
-        x += column.width;
-      });
-
-      doc.setDrawColor.apply(doc, LINE);
-      doc.setLineWidth(0.3);
-      doc.line(MARGIN, PAGE_H - 13, right, PAGE_H - 13);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor.apply(doc, MUTED);
-      doc.text(fitLine(doc, signature, 140), MARGIN, PAGE_H - 8);
-      doc.text('Page ' + p + ' of ' + pages, right, PAGE_H - 8, { align: 'right' });
+      doc.text(fitLine(doc, signature, 140), MARGIN, PAGE_H - bottomEdge - 4);
+      doc.text('Page ' + p + ' of ' + pages, right, PAGE_H - bottomEdge - 4, { align: 'right' });
     }
 
     return doc;
   }
 
-  var api = { buildReport: buildReport, fileName: fileName, periodLabel: periodLabel, longDate: longDate, shortDate: shortDate, safe: safe };
+  var api = { buildReport: buildReport, buildCsv: buildCsv, fileName: fileName, columnsFor: columnsFor, periodLabel: periodLabel, longDate: longDate, shortDate: shortDate, safe: safe };
   root.JobTrackerPDF = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

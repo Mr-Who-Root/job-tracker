@@ -16,8 +16,9 @@ It is a static site with no build step and no server: open `index.html`, or host
 - **Cards or list** — show a day's entries as coloured cards or as a table. Long days are split into pages: five cards or ten rows at a time.
 - **Approved** — a tick on every entry, in both views (the card button reads "Approve" until it is ticked), with a count of how many of the day's entries are approved.
 - **Search** — find entries by company, type or description across every date.
-- **Settings page** — opened from the gear in the top bar (`#settings`). It holds PDF export, backup and install.
-- **PDF export** — for a chosen day, yesterday, a week (Sunday–Saturday), a month, or a custom date range. The report opens with a count of entries by type. Choose whether to include the type and description columns. On devices that support it, the PDF can be shared straight to another app.
+- **Upload date** — a date on every entry, set from the card or the list with the browser's date picker.
+- **Settings page** — opened from the gear in the top bar (`#settings`). It holds report export, backup and install.
+- **PDF and CSV export** — for a chosen day, yesterday, a week (Sunday–Saturday), a month, or a custom date range, for every company or just one. The PDF is laid out on the letterhead in `assets/letterhead/` and opens with each type and its count, then a table of the entries. Choose the columns: date, description and type to begin with, and company, upload date and approved if wanted. Files are named after the company and the date. On devices that support it, the PDF can be shared straight to another app.
 - **JSON backup** — export everything to a file and import it in another browser or on another computer. Importing can merge with or replace what is already there.
 - **Installable and offline** — a web app manifest and service worker let it be installed to a phone or desktop and used without a connection.
 - **Light and dark mode** — follows the system setting until you use the switch in the top bar.

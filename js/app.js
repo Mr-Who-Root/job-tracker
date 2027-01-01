@@ -5,7 +5,15 @@
   const STORAGE_KEY = 'jobTracker:v1';
   const VIEW_KEY = 'jobTracker:view';
   const PDF_FIELDS_KEY = 'jobTracker:pdfFields';
-  const PDF_FIELDS = ['type', 'description'];
+  // The columns a report can have, and whether each is ticked before the user has chosen.
+  const PDF_FIELD_DEFAULTS = { date: true, description: true, type: true, company: false, uploadDate: false, approved: false };
+  const PDF_FIELDS = Object.keys(PDF_FIELD_DEFAULTS);
+  // The letterhead the PDF is laid out on.
+  const LETTERHEAD = {
+    header: 'assets/letterhead/header.jpg',
+    footer: 'assets/letterhead/footer.jpg',
+    watermark: 'assets/letterhead/watermark.jpg'
+  };
   // The types always on offer. Anything else typed into the Type box is remembered alongside them.
   const TYPES = ['Post', 'Reel', 'Carousel', 'UGC Video'];
   const LIMITS = { name: 80, designation: 80, company: 120, type: 40, description: 2000 };
@@ -37,6 +45,8 @@
     chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1zM4 10.5h16M8 4v4M16 4v4"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
   };
@@ -129,6 +139,7 @@
           if (Number.isFinite(item.hours) && item.hours > 0 && item.hours <= 24) entry.hours = item.hours;
           if (item.status === 'pending') entry.status = 'pending';
           if (item.approved === true) entry.approved = true;
+          if (isDateKey(item.uploadDate)) entry.uploadDate = item.uploadDate;
           list.push(entry);
         });
         if (list.length) out.entries[key] = list;
@@ -181,10 +192,10 @@
   // Which optional columns go into the PDF. Everything is on until the user switches one off.
   function loadPdfFields() {
     const fields = {};
-    PDF_FIELDS.forEach((key) => { fields[key] = true; });
+    PDF_FIELDS.forEach((key) => { fields[key] = PDF_FIELD_DEFAULTS[key]; });
     try {
       const saved = JSON.parse(localStorage.getItem(PDF_FIELDS_KEY));
-      if (saved && typeof saved === 'object') PDF_FIELDS.forEach((key) => { if (saved[key] === false) fields[key] = false; });
+      if (saved && typeof saved === 'object') PDF_FIELDS.forEach((key) => { if (typeof saved[key] === 'boolean') fields[key] = saved[key]; });
     } catch (err) { /* keep the defaults */ }
     return fields;
   }
@@ -201,6 +212,7 @@
     highlightId: null,
     editingProfile: false,
     exportMode: 'day',
+    exportCompany: '',
     view: loadView(),
     pdfFields: loadPdfFields(),
     pickingYear: false,
@@ -478,6 +490,62 @@
     ]);
   }
 
+  // The upload date: the day the piece goes online. It is picked straight on the entry, in
+  // either view, through the browser's own date picker, which covers the whole control unseen.
+  function uploadDateLabel(entry, bare) {
+    if (!entry.uploadDate) return bare ? 'Set date' : 'Upload date';
+    return (bare ? '' : 'Upload: ') + pdf.shortDate(entry.uploadDate);
+  }
+
+  function uploadDateControl(entry, bare) {
+    const input = el('input', {
+      type: 'date',
+      class: 'updt-input',
+      min: MIN_YEAR + '-01-01',
+      max: MAX_YEAR + '-12-31',
+      'aria-label': 'Upload date: ' + entry.company
+    });
+    input.value = entry.uploadDate || '';
+    const clear = el('button', {
+      type: 'button',
+      class: 'updt-clear',
+      'data-action': 'clear-upload',
+      'aria-label': 'Clear the upload date of ' + entry.company,
+      html: ICONS.close
+    });
+    clear.hidden = !entry.uploadDate;
+    return el('span', { class: 'updt' + (bare ? ' updt-bare' : '') + (entry.uploadDate ? ' is-set' : '') }, [
+      el('span', { class: 'updt-icon', 'aria-hidden': 'true', html: ICONS.calendar }),
+      el('span', { class: 'updt-text', 'aria-hidden': 'true', text: uploadDateLabel(entry, bare) }),
+      input,
+      clear
+    ]);
+  }
+
+  // Saves the date and updates the control where it stands, so typing a date is not interrupted.
+  function setUploadDate(control, value) {
+    const entry = (state.entries[ui.selected] || []).find((found) => found.id === control.closest('[data-id]').getAttribute('data-id'));
+    if (!entry) return;
+    if (value) entry.uploadDate = value;
+    else delete entry.uploadDate;
+    entry.updatedAt = Date.now();
+    save();
+    const input = control.querySelector('.updt-input');
+    if (input.value !== value) input.value = value;
+    control.classList.toggle('is-set', Boolean(value));
+    control.querySelector('.updt-text').textContent = uploadDateLabel(entry, control.classList.contains('updt-bare'));
+    control.querySelector('.updt-clear').hidden = !value;
+    control.classList.remove('is-fresh');
+    void control.offsetWidth;
+    if (value) control.classList.add('is-fresh');
+  }
+
+  function openDatePicker(input) {
+    try {
+      if (typeof input.showPicker === 'function') input.showPicker();
+    } catch (err) { /* already open, or the browser opens it by itself */ }
+  }
+
   // ---- Card view
   function entryCard(entry, index) {
     if (entry.id === ui.editingId) return el('li', { class: 'entry', 'data-id': entry.id }, [entryForm(entry)]);
@@ -488,7 +556,7 @@
     ]);
     const meta = el('div', { class: 'entry-meta' }, [
       entry.type ? el('span', { class: 'tag', text: entry.type }) : null,
-      approveToggle(entry, true)
+      el('div', { class: 'entry-marks' }, [uploadDateControl(entry, false), approveToggle(entry, true)])
     ]);
     const description = entry.description ? el('p', { class: 'entry-desc', text: entry.description }) : null;
 
@@ -509,7 +577,7 @@
   }
 
   // ---- List (table) view
-  const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description', 'Approved'];
+  const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description', 'Upload date', 'Approved'];
 
   function entryRow(entry, index) {
     if (entry.id === ui.editingId) {
@@ -536,13 +604,15 @@
       el('th', { class: 'cell-company', scope: 'row', text: entry.company }),
       el('td', { class: 'cell-type' }, [entry.type ? document.createTextNode(entry.type) : dash()]),
       el('td', { class: 'cell-desc' }, [entry.description ? document.createTextNode(entry.description) : dash()]),
+      el('td', { class: 'cell-upload' }, [uploadDateControl(entry, true)]),
       el('td', { class: 'cell-approved' }, [approveToggle(entry, false)]),
       el('td', { class: 'cell-actions' }, [el('div', { class: 'row-actions' }, actions)])
     ]);
   }
 
   function entryTable(list, start) {
-    const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', class: title === 'Approved' ? 'cell-approved' : '', text: title }));
+    const headClass = { 'Approved': 'cell-approved', 'Upload date': 'cell-upload' };
+    const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', class: headClass[title] || '', text: title }));
     headCells.push(el('th', { scope: 'col' }, [el('span', { class: 'visually-hidden', text: 'Actions' })]));
     const table = el('table', { class: 'entry-table' }, [
       el('thead', {}, [el('tr', {}, headCells)]),
@@ -684,6 +754,12 @@
   // Ticking changes the entry where it stands, without redrawing the list, so the animation can play.
   function onApproveChange(event) {
     const input = event.target;
+    if (input.classList.contains('updt-input')) {
+      // A half-typed date (the year 0002, say) is not saved until it is a real one.
+      const year = Number(input.value.slice(0, 4));
+      if (!input.value || (isDateKey(input.value) && year >= MIN_YEAR && year <= MAX_YEAR)) setUploadDate(input.closest('.updt'), input.value);
+      return;
+    }
     if (!input.classList.contains('approve-input')) return;
     const item = input.closest('[data-id]');
     const entry = (state.entries[ui.selected] || []).find((found) => found.id === item.getAttribute('data-id'));
@@ -749,6 +825,7 @@
   }
 
   function onEntriesClick(event) {
+    if (event.target.classList.contains('updt-input')) openDatePicker(event.target);
     const button = event.target.closest('[data-action]');
     if (!button) return;
     const id = button.closest('[data-id]').getAttribute('data-id');
@@ -756,7 +833,11 @@
     ui.newId = null;
     ui.highlightId = null;
 
-    if (action === 'edit') {
+    if (action === 'clear-upload') {
+      const control = button.closest('.updt');
+      setUploadDate(control, '');
+      control.querySelector('.updt-input').focus();
+    } else if (action === 'edit') {
       ui.editingId = id;
       ui.confirmDeleteId = null;
       renderDay();
@@ -828,22 +909,50 @@
     return { kind: 'day', from: ui.selected, to: ui.selected };
   }
 
+  // The days of a range that have entries, keeping only the chosen company's when one is chosen.
   function collectDays(from, to) {
+    const only = ui.exportCompany.toLowerCase();
     return Object.keys(state.entries)
-      .filter((key) => key >= from && key <= to && state.entries[key].length)
+      .filter((key) => key >= from && key <= to)
       .sort()
-      .map((key) => ({ date: key, entries: state.entries[key] }));
+      .map((key) => ({
+        date: key,
+        entries: only ? state.entries[key].filter((entry) => entry.company.toLowerCase() === only) : state.entries[key]
+      }))
+      .filter((day) => day.entries.length);
+  }
+
+  // Every company with an entry, in alphabetical order, for the report's company filter.
+  function renderExportCompanies() {
+    const names = new Map();
+    Object.keys(state.entries).sort().forEach((key) => {
+      state.entries[key].forEach((entry) => {
+        if (!names.has(entry.company.toLowerCase())) names.set(entry.company.toLowerCase(), entry.company);
+      });
+    });
+    const list = Array.from(names.values()).sort((a, b) => a.localeCompare(b));
+    const chosen = names.get(ui.exportCompany.toLowerCase()) || '';
+    ui.exportCompany = chosen;
+    const select = $('exportCompany');
+    const signature = list.join('\n');
+    if (select.getAttribute('data-list') !== signature) {
+      select.setAttribute('data-list', signature);
+      const options = [el('option', { value: '', text: 'All companies' })].concat(list.map((name) => el('option', { value: name, text: name })));
+      select.replaceChildren.apply(select, options);
+    }
+    select.value = chosen;
   }
 
   function renderExport() {
     document.querySelector('input[name="range"][value="' + ui.exportMode + '"]').checked = true;
-    document.querySelectorAll('input[name="pdfField"]').forEach((box) => { box.checked = ui.pdfFields[box.value] !== false; });
+    document.querySelectorAll('input[name="pdfField"]').forEach((box) => { box.checked = ui.pdfFields[box.value] === true; });
 
     const custom = ui.exportMode === 'custom';
     const dated = ui.exportMode === 'day' || ui.exportMode === 'week' || ui.exportMode === 'month';
     $('customRange').hidden = !custom;
     $('exportDateField').hidden = !dated;
     $('exportDate').value = ui.selected;
+    renderExportCompanies();
     if (custom && !$('customFrom').value && !$('customTo').value) {
       const d = parseKey(ui.selected);
       $('customFrom').value = toKey(new Date(d.getFullYear(), d.getMonth(), 1));
@@ -856,6 +965,7 @@
       $('rangeLabel').textContent = 'Pick a start and an end date';
       $('rangeCount').textContent = '';
       button.disabled = true;
+      $('downloadCsv').disabled = true;
       $('sharePdf').disabled = true;
       return;
     }
@@ -863,17 +973,71 @@
     const total = days.reduce((n, day) => n + day.entries.length, 0);
     const prefix = range.kind === 'week' ? 'Week of ' : '';
     $('rangeLabel').textContent = prefix + pdf.periodLabel(range.kind, range.from, range.to);
-    if (!total) $('rangeCount').textContent = 'No entries in this range yet';
-    else if (range.from === range.to) $('rangeCount').textContent = plural(total, 'entry', 'entries');
-    else $('rangeCount').textContent = plural(total, 'entry', 'entries') + ' on ' + plural(days.length, 'day', 'days');
-    button.disabled = !total;
-    $('sharePdf').disabled = !total;
+    const whose = ui.exportCompany ? ' for ' + ui.exportCompany : '';
+    if (!total) $('rangeCount').textContent = 'No entries' + whose + ' in this range yet';
+    else if (range.from === range.to) $('rangeCount').textContent = plural(total, 'entry', 'entries') + whose;
+    else $('rangeCount').textContent = plural(total, 'entry', 'entries') + ' on ' + plural(days.length, 'day', 'days') + whose;
+    // A report with no columns ticked would be an empty table.
+    const ready = total > 0 && PDF_FIELDS.some((key) => ui.pdfFields[key]);
+    if (total && !ready) $('rangeCount').textContent = 'Tick at least one column';
+    button.disabled = !ready;
+    $('downloadCsv').disabled = !ready;
+    $('sharePdf').disabled = !ready;
+  }
+
+  // The letterhead's images, read once and kept as data for the PDF. If they cannot be had
+  // (offline before they were ever saved, say) the report is made on a plain page instead.
+  let letterheadArt = null;
+
+  function loadLetterhead() {
+    if (letterheadArt) return letterheadArt;
+    const asDataUrl = (blob) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    letterheadArt = Promise.all(Object.keys(LETTERHEAD).map((part) =>
+      fetch(LETTERHEAD[part])
+        .then((response) => {
+          if (!response.ok) throw new Error('Letterhead image missing: ' + LETTERHEAD[part]);
+          return response.blob();
+        })
+        .then(asDataUrl)
+        .then((url) => [part, url])
+    )).then((pairs) => {
+      const art = {};
+      pairs.forEach((pair) => { art[pair[0]] = pair[1]; });
+      return art;
+    }).catch((err) => {
+      console.error(err);
+      letterheadArt = null; // try again next time
+      return {};
+    });
+    return letterheadArt;
+  }
+
+  // What goes into a report, PDF or CSV: the chosen range, company and columns.
+  function reportData() {
+    const range = getRange();
+    if (!range) return null;
+    return {
+      kind: range.kind,
+      from: range.from,
+      to: range.to,
+      company: ui.exportCompany,
+      profile: state.profile,
+      days: collectDays(range.from, range.to),
+      fields: Object.assign({}, ui.pdfFields),
+      typeOrder: TYPES,
+      generatedAt: new Date()
+    };
   }
 
   // Builds the report for the chosen range, or explains why it cannot and returns null.
-  function makeReport() {
-    const range = getRange();
-    if (!range) return null;
+  async function makeReport() {
+    const report = reportData();
+    if (!report) return null;
     if (!state.profile.name) {
       goHome();
       openProfileEditor();
@@ -884,16 +1048,7 @@
       toast('The PDF library did not load. Reload the page and try again.', true);
       return null;
     }
-    const report = {
-      kind: range.kind,
-      from: range.from,
-      to: range.to,
-      profile: state.profile,
-      days: collectDays(range.from, range.to),
-      fields: Object.assign({}, ui.pdfFields),
-      typeOrder: TYPES,
-      generatedAt: new Date()
-    };
+    report.letterhead = await loadLetterhead();
     try {
       const doc = pdf.buildReport({ jsPDF: window.jspdf.jsPDF, autoTable: window.autoTable }, report);
       return { doc: doc, name: pdf.fileName(report), label: pdf.periodLabel(report.kind, report.from, report.to) };
@@ -904,11 +1059,27 @@
     }
   }
 
-  function downloadPdf() {
-    const made = makeReport();
+  async function downloadPdf() {
+    const made = await makeReport();
     if (!made) return;
     made.doc.save(made.name);
     toast('PDF downloaded');
+  }
+
+  function saveFile(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = el('a', { href: url, download: name });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function downloadCsv() {
+    const report = reportData();
+    if (!report || !pdf) return;
+    saveFile(new Blob([pdf.buildCsv(report)], { type: 'text/csv;charset=utf-8' }), pdf.fileName(report, 'csv'));
+    toast('CSV downloaded');
   }
 
   // Sharing files only exists on some browsers (mostly phones); the button stays hidden elsewhere.
@@ -921,7 +1092,7 @@
   }
 
   async function sharePdf() {
-    const made = makeReport();
+    const made = await makeReport();
     if (!made) return;
     const file = new File([made.doc.output('blob')], made.name, { type: 'application/pdf' });
     try {
@@ -1242,12 +1413,7 @@
       entries: {}
     };
     Object.keys(state.entries).sort().forEach((key) => { payload.entries[key] = state.entries[key]; });
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    const link = el('a', { href: url, download: 'job-tracker-backup_' + todayKey() + '.json' });
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveFile(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'job-tracker-backup_' + todayKey() + '.json');
     toast('Backup downloaded');
   }
 
@@ -1732,7 +1898,20 @@
   $('entries').addEventListener('submit', onEntriesSubmit);
   $('entries').addEventListener('change', onApproveChange);
   $('pagerButtons').addEventListener('click', onPagerClick);
+  // A date left half typed is dropped when the box is left, so the picker next opens on the saved one.
+  $('entries').addEventListener('focusout', (event) => {
+    const input = event.target;
+    if (!input.classList || !input.classList.contains('updt-input')) return;
+    const entry = (state.entries[ui.selected] || []).find((found) => found.id === input.closest('[data-id]').getAttribute('data-id'));
+    const saved = (entry && entry.uploadDate) || '';
+    if (input.value !== saved) input.value = saved;
+  });
   $('entries').addEventListener('keydown', (event) => {
+    if ((event.key === 'Enter' || event.key === ' ') && event.target.classList.contains('updt-input')) {
+      event.preventDefault();
+      openDatePicker(event.target);
+      return;
+    }
     if (event.key !== 'Escape' || !ui.editingId) return;
     const id = ui.editingId;
     ui.editingId = null;
@@ -1794,7 +1973,14 @@
       renderExport();
     });
   });
+  $('exportCompany').addEventListener('change', () => {
+    ui.exportCompany = $('exportCompany').value;
+    renderExport();
+  });
   $('downloadPdf').addEventListener('click', downloadPdf);
+  $('downloadCsv').addEventListener('click', downloadCsv);
+  // Fetch the letterhead ahead of time, so sharing a PDF can start the moment the button is pressed.
+  window.addEventListener('load', () => setTimeout(loadLetterhead, 1200));
   $('sharePdf').hidden = !canShareFiles();
   $('sharePdf').addEventListener('click', sharePdf);
 
