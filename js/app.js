@@ -4,6 +4,9 @@
 
   const STORAGE_KEY = 'jobTracker:v1';
   const VIEW_KEY = 'jobTracker:view';
+  const SORT_KEY = 'jobTracker:sort';
+  // Entry colours (see .entry[data-tone] in the stylesheet). Each company on a day gets the next one.
+  const TONES = 5;
   const PDF_FIELDS_KEY = 'jobTracker:pdfFields';
   // The columns a report can have, and whether each is ticked before the user has chosen.
   const PDF_FIELD_DEFAULTS = { date: true, description: true, type: true, company: false, uploadDate: false, approved: false };
@@ -148,9 +151,14 @@
     return out;
   }
 
+  // The saved data exactly as this window last read or wrote it. If storage holds anything else,
+  // another window of the app has saved since.
+  let savedRaw = null;
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
+      savedRaw = raw;
       return (raw && normalizeData(JSON.parse(raw))) || emptyState();
     } catch (err) {
       return emptyState();
@@ -159,7 +167,9 @@
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const raw = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, raw);
+      savedRaw = raw;
       return true;
     } catch (err) {
       toast('Could not save — browser storage is full or blocked.', true);
@@ -189,6 +199,15 @@
     }
   }
 
+  // The order of a day's entries: as they were added, or grouped by company.
+  function loadSort() {
+    try {
+      return localStorage.getItem(SORT_KEY) === 'company' ? 'company' : 'added';
+    } catch (err) {
+      return 'added';
+    }
+  }
+
   // Which optional columns go into the PDF. Everything is on until the user switches one off.
   function loadPdfFields() {
     const fields = {};
@@ -214,6 +233,7 @@
     exportMode: 'day',
     exportCompany: '',
     view: loadView(),
+    sort: loadSort(),
     pdfFields: loadPdfFields(),
     pickingYear: false,
     yearPage: 0,
@@ -547,8 +567,8 @@
   }
 
   // ---- Card view
-  function entryCard(entry, index) {
-    if (entry.id === ui.editingId) return el('li', { class: 'entry', 'data-id': entry.id }, [entryForm(entry)]);
+  function entryCard(entry, index, tone) {
+    if (entry.id === ui.editingId) return el('li', { class: 'entry', 'data-id': entry.id, 'data-tone': String(tone) }, [entryForm(entry)]);
 
     const head = el('div', { class: 'entry-head' }, [
       el('h3', { class: 'entry-company', text: entry.company }),
@@ -573,13 +593,13 @@
         chip('Delete', { 'data-action': 'delete', 'aria-label': 'Delete ' + entry.company }, ICONS.trash)
       ]);
     }
-    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id }, [head, meta, description, actions]);
+    return el('li', { class: 'entry' + entryFlags(entry), 'data-id': entry.id, 'data-tone': String(tone) }, [head, meta, description, actions]);
   }
 
   // ---- List (table) view
   const TABLE_COLUMNS = ['#', 'Company', 'Type', 'Description', 'Upload date', 'Approved'];
 
-  function entryRow(entry, index) {
+  function entryRow(entry, index, tone) {
     if (entry.id === ui.editingId) {
       return el('tr', { class: 'entry-row is-editing', 'data-id': entry.id }, [
         el('td', { colspan: String(TABLE_COLUMNS.length + 1) }, [entryForm(entry)])
@@ -599,7 +619,7 @@
       actions = [iconButton('edit', 'Edit', ICONS.edit), iconButton('delete', 'Delete', ICONS.trash)];
     }
 
-    return el('tr', { class: 'entry-row' + entryFlags(entry), 'data-id': entry.id }, [
+    return el('tr', { class: 'entry-row' + entryFlags(entry), 'data-id': entry.id, 'data-tone': String(tone) }, [
       el('td', { class: 'cell-index', text: pad(index + 1) }),
       el('th', { class: 'cell-company', scope: 'row', text: entry.company }),
       el('td', { class: 'cell-type' }, [entry.type ? document.createTextNode(entry.type) : dash()]),
@@ -610,16 +630,37 @@
     ]);
   }
 
-  function entryTable(list, start) {
+  function entryTable(list, start, toneOf) {
     const headClass = { 'Approved': 'cell-approved', 'Upload date': 'cell-upload' };
     const headCells = TABLE_COLUMNS.map((title) => el('th', { scope: 'col', class: headClass[title] || '', text: title }));
     headCells.push(el('th', { scope: 'col' }, [el('span', { class: 'visually-hidden', text: 'Actions' })]));
     const table = el('table', { class: 'entry-table' }, [
       el('thead', {}, [el('tr', {}, headCells)]),
-      el('tbody', {}, list.map((entry, i) => entryRow(entry, start + i)))
+      el('tbody', {}, list.map((entry, i) => entryRow(entry, start + i, toneOf(entry))))
     ]);
     // Focusable so a keyboard can scroll it sideways on a narrow screen.
     return el('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Entries for this day, as a table' }, [table]);
+  }
+
+  // The selected day's entries in the order they are shown. Sorting by company keeps each
+  // company's entries in the order they were added, and companies in alphabetical order.
+  function dayList() {
+    const list = (state.entries[ui.selected] || []).slice();
+    if (ui.sort === 'company') {
+      list.sort((a, b) => a.company.localeCompare(b.company, undefined, { sensitivity: 'base', numeric: true }));
+    }
+    return list;
+  }
+
+  // Every entry of a company has the same colour; each company takes the next colour in the
+  // order it first appears on the day, so companies side by side differ (up to five of them).
+  function toneFinder(list) {
+    const tones = new Map();
+    list.forEach((entry) => {
+      const key = entry.company.toLowerCase();
+      if (!tones.has(key)) tones.set(key, tones.size % TONES);
+    });
+    return (entry) => tones.get(entry.company.toLowerCase()) || 0;
   }
 
   function renderDay() {
@@ -628,12 +669,14 @@
     $('dayNum').textContent = d.getDate();
     $('dayMonth').replaceChildren(document.createTextNode(MONTHS[d.getMonth()] + ' '), el('small', { text: String(d.getFullYear()) }));
 
-    const list = state.entries[ui.selected] || [];
+    const list = dayList();
+    const toneOf = toneFinder(list);
     $('dayCount').textContent = list.length;
     $('dayCountLabel').textContent = list.length === 1 ? 'entry' : 'entries';
     $('emptyState').hidden = list.length > 0;
     $('entriesHead').hidden = !list.length;
     document.querySelector('input[name="view"][value="' + ui.view + '"]').checked = true;
+    document.querySelector('input[name="sort"][value="' + ui.sort + '"]').checked = true;
 
     // Long days are split into pages; the numbering carries on from one page to the next.
     const size = PAGE_SIZE[ui.view];
@@ -643,8 +686,8 @@
     const shown = list.slice(start, start + size);
 
     if (!list.length) $('entries').replaceChildren();
-    else if (ui.view === 'list') $('entries').replaceChildren(entryTable(shown, start));
-    else $('entries').replaceChildren(el('ol', { class: 'entries' }, shown.map((entry, i) => entryCard(entry, start + i))));
+    else if (ui.view === 'list') $('entries').replaceChildren(entryTable(shown, start, toneOf));
+    else $('entries').replaceChildren(el('ol', { class: 'entries' }, shown.map((entry, i) => entryCard(entry, start + i, toneOf(entry)))));
     renderApprovedCount();
     renderPager(list.length, start, shown.length, pages);
   }
@@ -694,7 +737,7 @@
 
   // Turns to the page holding this entry, so a new or searched-for entry is on screen.
   function showEntryPage(id) {
-    const index = (state.entries[ui.selected] || []).findIndex((entry) => entry.id === id);
+    const index = dayList().findIndex((entry) => entry.id === id);
     if (index >= 0) ui.entryPage = Math.floor(index / PAGE_SIZE[ui.view]);
   }
 
@@ -1513,7 +1556,9 @@
   // The dialog moves through: pick (choose or drop a file) → reading → ready (name the company)
   // → adding → done. "run" changes whenever the dialog is reset, so work still in flight for an
   // earlier file knows to stop.
-  const upload = { stage: 'pick', items: [], file: null, sheet: 0, sheets: [], run: 0, toast: '' };
+  // "base" holds each row with the date as written and, when the Day column points to another
+  // year, the date in that year; "items" is what will be added, with the year chosen.
+  const upload = { stage: 'pick', items: [], base: [], useShift: false, file: null, sheet: 0, sheets: [], showDate: '', run: 0, toast: '' };
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, reducedMotion() ? Math.min(ms, 150) : ms));
 
   function sparks(count) {
@@ -1539,6 +1584,8 @@
     $('uploadClose').hidden = stage === 'adding' || stage === 'done';
     $('uploadCompany').disabled = stage === 'adding';
     $('uploadSheet').disabled = stage === 'adding';
+    document.querySelectorAll('input[name="uploadYear"]').forEach((radio) => { radio.disabled = stage === 'adding'; });
+    if (stage !== 'ready') $('uploadShow').hidden = true;
     $('uploadCancel').disabled = stage === 'adding';
     $('uploadSubmit').disabled = stage !== 'ready';
   }
@@ -1546,6 +1593,7 @@
   function resetUpload() {
     upload.run++;
     upload.items = [];
+    upload.base = [];
     upload.file = null;
     upload.sheets = [];
     $('uploadSheetField').hidden = true;
@@ -1597,6 +1645,7 @@
 
     const items = found ? found.items.map((item) => ({
       date: item.date,
+      shifted: item.shifted || item.date,
       type: cleanType(item.type),
       description: cleanText(item.title, LIMITS.description)
     })).filter((item) => item.type || item.description) : [];
@@ -1634,6 +1683,66 @@
       $('uploadSheetNote').textContent = 'This workbook has ' + found.sheets.length + ' sheets. Only the one chosen here is added.';
     }
 
+    upload.base = items;
+    upload.useShift = false;
+    renderYearChoice(found);
+    useUploadDates();
+
+    const left = [];
+    if (found.blank) left.push(plural(found.blank, 'row', 'rows') + ' with no format or title');
+    if (found.undated) left.push(plural(found.undated, 'row', 'rows') + ' with a date that could not be read');
+    $('uploadSkipped').textContent = 'Left out: ' + left.join(', ') + '.';
+    $('uploadSkipped').hidden = !left.length;
+    $('uploadDayNote').textContent = found.dayMismatch
+      ? 'The Day column disagrees with ' + plural(found.dayMismatch, 'date', 'dates') + '. The Date column is used.'
+      : '';
+    $('uploadDayNote').hidden = !found.dayMismatch;
+    if (found.guessed) {
+      // Column 0 is A, 26 is AA.
+      const letter = (index) => (index >= 26 ? String.fromCharCode(64 + Math.floor(index / 26)) : '') + String.fromCharCode(65 + (index % 26));
+      const parts = [['date', 'Date'], ['day', 'Day'], ['type', 'Format'], ['title', 'Title']]
+        .filter((pair) => found.guessed[pair[0]] >= 0)
+        .map((pair) => letter(found.guessed[pair[0]]) + ' is ' + pair[1]);
+      $('uploadGuess').textContent = 'This sheet has no heading row, so its columns were read by what is in them: ' + parts.join(', ') + '.';
+    }
+    $('uploadGuess').hidden = !found.guessed;
+
+    setUploadStage('ready');
+    if (switching) $('uploadSheet').focus();
+    else $('uploadCompany').focus();
+  }
+
+  // The years a list of dates falls in: "2027", or "2026–2027".
+  function yearsOf(keys) {
+    const years = keys.map((key) => key.slice(0, 4)).sort();
+    return years[0] === years[years.length - 1] ? years[0] : years[0] + '–' + years[years.length - 1];
+  }
+
+  // When the sheet's Day column fits the dates a year later (or earlier), the dates are probably
+  // in the wrong year: show what does not match and let the person choose.
+  function renderYearChoice(found) {
+    const hint = found.yearHint;
+    $('uploadYear').hidden = !hint;
+    document.querySelector('input[name="uploadYear"][value="keep"]').checked = true;
+    if (!hint) return;
+    const name = (day) => day.charAt(0).toUpperCase() + day.slice(1);
+    const written = yearsOf(upload.base.map((item) => item.date));
+    const other = yearsOf(upload.base.map((item) => item.shifted));
+    const example = hint.example;
+    $('uploadYearText').textContent = 'The Day column does not match the dates. ' + pdf.shortDate(example.date) + ' was a ' +
+      name(example.actual) + ', but the sheet says ' + name(example.written) + '. ' +
+      (hint.matches === hint.checked ? 'All ' + hint.checked + ' days match ' : hint.matches + ' of ' + hint.checked + ' days match ') + other + '.';
+    $('uploadYearKeep').textContent = 'Keep ' + written + ' (Date column)';
+    $('uploadYearShift').textContent = 'Use ' + other + ' (Day column)';
+  }
+
+  // Shows the entries that will be added, in the year chosen.
+  function useUploadDates() {
+    const items = upload.base.map((item) => ({
+      date: upload.useShift ? item.shifted : item.date,
+      type: item.type,
+      description: item.description
+    }));
     items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); // rows of one day keep their order
     upload.items = items;
     const days = new Set(items.map((item) => item.date)).size;
@@ -1651,16 +1760,6 @@
     });
     if (items.length > MAX_PREVIEW) rows.push(el('li', { class: 'preview-more', text: 'and ' + (items.length - MAX_PREVIEW) + ' more' }));
     $('uploadPreview').replaceChildren.apply($('uploadPreview'), rows);
-
-    const left = [];
-    if (found.blank) left.push(plural(found.blank, 'row', 'rows') + ' with no format or title');
-    if (found.undated) left.push(plural(found.undated, 'row', 'rows') + ' with a date that could not be read');
-    $('uploadSkipped').textContent = 'Left out: ' + left.join(', ') + '.';
-    $('uploadSkipped').hidden = !left.length;
-
-    setUploadStage('ready');
-    if (switching) $('uploadSheet').focus();
-    else $('uploadCompany').focus();
   }
 
   // The bar fills and the count climbs while the entries go in.
@@ -1760,12 +1859,21 @@
       return;
     }
     showError($('uploadError'), '');
+    $('uploadShow').hidden = true;
+    syncFromStorage(); // check against what is saved now, not what this window read earlier
     const plan = planUpload(company);
     if (!plan.fresh.length) {
-      // Nothing to add: say so here, so another sheet or company can be chosen.
+      // Nothing to add: say so here, and where they are, so another sheet or company can be
+      // chosen, or the saved entries looked at.
       const sheets = upload.sheets.filter((one) => one.count).length;
+      const first = upload.items[0].date;
+      const last = upload.items[upload.items.length - 1].date;
+      const where = first === last ? 'on ' + pdf.shortDate(first) : 'on ' + pdf.periodLabel('custom', first, last);
       showError($('uploadError'), 'Nothing new — ' + (plan.skipped === 1 ? 'this entry is' : 'all ' + plan.skipped + ' entries on this sheet are') +
-        ' already saved for ' + company + '.' + (sheets > 1 ? ' Choose another sheet above to add its entries.' : ''));
+        ' already saved for ' + company + ', ' + where + '.' + (sheets > 1 ? ' Choose another sheet above to add its entries.' : ''));
+      upload.showDate = first;
+      $('uploadShow').textContent = 'Go to ' + pdf.shortDate(first);
+      $('uploadShow').hidden = false;
       (sheets > 1 ? $('uploadSheet') : $('uploadCompany')).focus();
       return;
     }
@@ -1774,6 +1882,17 @@
     await countUp(plan.fresh.length);
     if (run !== upload.run) return;
 
+    if (syncFromStorage()) {
+      // Another window saved during the animation: plan again against its data.
+      const again = planUpload(company);
+      plan.fresh = again.fresh;
+      plan.skipped = again.skipped;
+      if (!plan.fresh.length) {
+        setUploadStage('ready');
+        showError($('uploadError'), 'Nothing new — another window of Job Tracker has just saved these entries for ' + company + '.');
+        return;
+      }
+    }
     const outcome = commitUpload(company, plan.fresh);
     if (!outcome) {
       setUploadStage('ready');
@@ -1852,6 +1971,20 @@
     const file = $('uploadFile').files && $('uploadFile').files[0];
     $('uploadFile').value = '';
     readUpload(file);
+  });
+  document.querySelectorAll('input[name="uploadYear"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      upload.useShift = document.querySelector('input[name="uploadYear"]:checked').value === 'shift';
+      showError($('uploadError'), '');
+      $('uploadShow').hidden = true;
+      useUploadDates();
+    });
+  });
+  $('uploadShow').addEventListener('click', () => {
+    const date = upload.showDate;
+    $('uploadDialog').close();
+    goHome();
+    selectDate(date);
   });
   $('uploadSheet').addEventListener('change', () => {
     if (upload.file) readUpload(upload.file, Number($('uploadSheet').value));
@@ -1999,6 +2132,18 @@
     });
   });
 
+  document.querySelectorAll('input[name="sort"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      ui.sort = radio.value === 'company' ? 'company' : 'added';
+      try { localStorage.setItem(SORT_KEY, ui.sort); } catch (err) { /* applies for this visit */ }
+      ui.entryPage = 0;
+      ui.newId = null;
+      ui.highlightId = null;
+      renderDay();
+      if ($('entries').firstElementChild) $('entries').firstElementChild.classList.add('is-turning');
+    });
+  });
+
   $('searchInput').addEventListener('input', renderSearch);
   $('searchInput').addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && $('searchInput').value) {
@@ -2101,16 +2246,36 @@
   });
 
   // Stay in step with other tabs and the clock.
-  window.addEventListener('storage', (event) => {
-    if (event.key === STORAGE_KEY) {
-      state = loadState();
-      ui.editingId = null;
-      ui.confirmDeleteId = null;
-      renderAll();
+  // Another window or tab of the app may have saved since this one last read the data. Browsers
+  // tell open tabs when that happens, but a tab paused in the background, or kept in the back /
+  // forward cache, can miss the notice. So the data is read again whenever the window comes
+  // back into use, and just before an upload, so a window holding old data never saves it over
+  // newer data. Returns true if it changed.
+  function syncFromStorage() {
+    let raw;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (err) {
+      return false;
     }
+    if (raw === savedRaw) return false;
+    state = loadState();
+    ui.editingId = null;
+    ui.confirmDeleteId = null;
+    renderAll();
+    return true;
+  }
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) syncFromStorage();
+  });
+  window.addEventListener('focus', syncFromStorage);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) syncFromStorage();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
+    syncFromStorage();
     renderCalendar();
     if (!ui.editingId) renderDay();
     renderExport(); // "yesterday" moves on at midnight

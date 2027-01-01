@@ -9,9 +9,9 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <script src="js/theme.js?v=12"></script>
+  <script src="js/theme.js?v=17"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=12">
+  <link rel="stylesheet" href="css/styles.css?v=17">
 </head>
 <body>
   <header class="topbar">
@@ -143,12 +143,13 @@
           <h4 id="upload">Add many entries from a spreadsheet</h4>
           <ol class="help-list">
             <li>Press <strong>Upload</strong> in the top bar, then choose a CSV or Excel (.xlsx) file. You can also drag the file onto the page.</li>
-            <li>The sheet needs a heading row with <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>. Each row becomes one entry on its own date: the format is saved as the type and the title as the description.</li>
+            <li>The sheet needs a heading row with <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>. Each row becomes one entry on its own date: the format is saved as the type and the title as the description. A sheet with no heading row works too, when the dates come first and the format comes before the title; the dialog says which column it took for what.</li>
             <li>If an Excel file has several sheets (tabs), pick the one to add under <strong>Sheet</strong>. It starts on the sheet that was open when the file was saved; sheets with nothing to add cannot be picked. Upload the same file again to add another of its sheets.</li>
             <li>Type the <strong>Company name</strong>. Every entry from that sheet is saved under it, so use one sheet per company.</li>
-            <li>Check the list of entries found, then press <strong>Add entries</strong>.</li>
+            <li>Check the list of entries found, and the year on their dates, then press <strong>Add entries</strong>.</li>
           </ol>
           <p>New entries are added after the ones already on each day; nothing already saved is changed. Rows with a date but no format or title are left out. A row already saved for the same company, word for word, is not added again, so uploading the same sheet twice adds nothing the second time: the dialog stays open and says so. Dates written like 02/01/2027 are read as day first (2 January).</p>
+          <p class="help-tip">If the sheet also has a <strong>Day</strong> column (Monday, Tuesday…), it is used to check the dates. It settles whether 01/02 means 1 February or 2 January. And when every day fits the dates one year later, as happens when last year's sheet is copied and only the days are changed, the upload warns you and lets you choose <strong>Keep 2026</strong> or <strong>Use 2027</strong>. If an upload says its entries are already saved, <strong>Go to</strong> opens the day they are on.</p>
         </div>
         <div class="help-shots">
           <figure class="shot">
@@ -178,8 +179,9 @@
             <li>Above a day's entries, use the <strong>Cards</strong> / <strong>List</strong> switch.</li>
             <li><strong>Cards</strong> shows each entry as a coloured card, which is easy to read on a phone.</li>
             <li><strong>List</strong> shows the same entries as a table with one row each: company, type and description.</li>
+            <li>Beside it, <strong>Added</strong> / <strong>Company</strong> sets the order: the order you added them in, or grouped by company from A to Z.</li>
           </ol>
-          <p>Everything works the same in both views, and your choice is remembered. On a narrow phone the table can be swiped sideways.</p>
+          <p>Every entry of the same company has the same colour: the card, or the small square by the number in the list. Each company on a day takes the next colour, so companies side by side look different (there are five colours). Everything works the same in both views, and your choices are remembered. On a narrow phone the table can be swiped sideways.</p>
           <h4>Mark an entry as approved</h4>
           <p>Every entry can be ticked as approved. On a card, press <strong>Approve</strong> beside the type and it changes to <strong>Approved</strong>; in the list, press the circle in the <strong>Approved</strong> column. Press again to take the tick off. The line under <strong>Entries</strong> counts how many of the day's entries are approved.</p>
           <h4>Set an upload date</h4>
@@ -469,6 +471,6 @@
       <a class="btn btn-primary" href="index.html">Open Job Tracker</a>
     </div>
   </main>
-  <script src="js/pwa.js?v=12"></script>
+  <script src="js/pwa.js?v=17"></script>
 </body>
 </html>

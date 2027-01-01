@@ -11,9 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
-  <script src="js/theme.js?v=12"></script>
+  <script src="js/theme.js?v=17"></script>
   <link rel="preload" href="assets/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/styles.css?v=12">
+  <link rel="stylesheet" href="css/styles.css?v=17">
 </head>
 <body>
   <header class="topbar">
@@ -195,9 +195,15 @@
               <h3 id="entriesTitle">Entries</h3>
               <p class="entries-approved" id="approvedCount"></p>
             </div>
-            <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
-              <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
-              <label><input type="radio" name="view" value="list"><span>List</span></label>
+            <div class="entries-tools">
+              <div class="segmented segmented-2 segmented-sm segmented-sort" role="radiogroup" aria-label="Sort entries by">
+                <label><input type="radio" name="sort" value="added" checked><span>Added</span></label>
+                <label><input type="radio" name="sort" value="company"><span>Company</span></label>
+              </div>
+              <div class="segmented segmented-2 segmented-sm" role="radiogroup" aria-label="Show entries as">
+                <label><input type="radio" name="view" value="cards" checked><span>Cards</span></label>
+                <label><input type="radio" name="view" value="list"><span>List</span></label>
+              </div>
             </div>
           </div>
           <div id="entries"></div>
@@ -368,7 +374,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
-      <p class="dialog-note" id="uploadIntro">Adds an entry for every row of a CSV or Excel file, on the row's own date. The sheet needs the columns <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>.</p>
+      <p class="dialog-note" id="uploadIntro">Adds an entry for every row of a CSV or Excel file, on the row's own date. The sheet needs the columns <strong>Date</strong>, <strong>Format</strong> and <strong>Title</strong>, in that order if it has no heading row.</p>
 
       <div class="dropzone" id="dropZone">
         <svg class="sheet-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/><path class="sheet-arrow" d="M12 17.5v-6M9.4 13.8L12 11.2l2.6 2.6"/></svg>
@@ -406,8 +412,17 @@
           <input id="uploadCompany" name="company" type="text" maxlength="120" autocomplete="off" placeholder="Who is this sheet for?">
         </label>
         <p class="field-note">Every entry from this file is saved under this company.</p>
+        <div class="upload-year" id="uploadYear" role="group" aria-labelledby="uploadYearText" hidden>
+          <p class="upload-year-text" id="uploadYearText"></p>
+          <div class="pills">
+            <label class="pill"><input type="radio" name="uploadYear" value="keep" checked><span id="uploadYearKeep"></span></label>
+            <label class="pill"><input type="radio" name="uploadYear" value="shift"><span id="uploadYearShift"></span></label>
+          </div>
+        </div>
+        <p class="upload-skipped" id="uploadGuess" hidden></p>
         <ol class="upload-preview" id="uploadPreview" aria-label="Entries found in the file"></ol>
         <p class="upload-skipped" id="uploadSkipped" hidden></p>
+        <p class="upload-skipped" id="uploadDayNote" hidden></p>
       </div>
 
       <div class="upload-done" id="uploadDone" hidden>
@@ -419,6 +434,7 @@
       </div>
 
       <p class="field-error" id="uploadError" role="alert" hidden></p>
+      <button class="btn btn-sm upload-show" id="uploadShow" type="button" hidden></button>
       <div class="upload-actions" id="uploadActions">
         <button class="btn" id="uploadCancel" type="button">Cancel</button>
         <button class="btn btn-primary" id="uploadSubmit" type="submit" disabled>Add entries</button>
@@ -439,9 +455,9 @@
 
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-  <script src="js/pdf.js?v=12"></script>
-  <script src="js/sheet.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
-  <script src="js/pwa.js?v=12"></script>
+  <script src="js/pdf.js?v=17"></script>
+  <script src="js/sheet.js?v=17"></script>
+  <script src="js/app.js?v=17"></script>
+  <script src="js/pwa.js?v=17"></script>
 </body>
 </html>

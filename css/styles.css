@@ -917,6 +917,39 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+/* The sort and view switches: on a phone, a row of their own under the title, sharing it. */
+.entries-head {
+  flex-wrap: wrap;
+}
+
+.entries-tools {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.entries-tools .segmented {
+  flex: 1 1 0;
+}
+
+.entries-tools .segmented-sm span {
+  padding: 0 8px;
+}
+
+@media (min-width: 560px) {
+  .entries-tools {
+    width: auto;
+  }
+
+  .entries-tools .segmented {
+    flex: none;
+  }
+
+  .entries-tools .segmented-sm span {
+    padding: 0 14px;
+  }
+}
+
 #entries {
   margin-top: 12px;
 }
@@ -937,21 +970,22 @@ textarea:focus-visible {
   color: var(--e-fg);
 }
 
-.entry:nth-child(5n + 2) {
+/* One colour per company on the day (data-tone is set by the app). */
+.entry[data-tone="1"] {
   --e-bg: var(--orange);
 }
 
-.entry:nth-child(5n + 3) {
+.entry[data-tone="2"] {
   --e-bg: var(--periwinkle);
   --e-fg: var(--on-light);
 }
 
-.entry:nth-child(5n + 4) {
+.entry[data-tone="3"] {
   --e-bg: var(--green);
   --e-fg: var(--on-light);
 }
 
-.entry:nth-child(5n + 5) {
+.entry[data-tone="4"] {
   --e-bg: var(--charcoal);
 }
 
@@ -1391,19 +1425,19 @@ textarea:focus-visible {
   background: var(--maroon);
 }
 
-.entry-row:nth-child(5n + 2) .cell-index::before {
+.entry-row[data-tone="1"] .cell-index::before {
   background: var(--orange);
 }
 
-.entry-row:nth-child(5n + 3) .cell-index::before {
+.entry-row[data-tone="2"] .cell-index::before {
   background: var(--periwinkle);
 }
 
-.entry-row:nth-child(5n + 4) .cell-index::before {
+.entry-row[data-tone="3"] .cell-index::before {
   background: var(--green);
 }
 
-.entry-row:nth-child(5n + 5) .cell-index::before {
+.entry-row[data-tone="4"] .cell-index::before {
   background: var(--muted);
 }
 
@@ -2312,6 +2346,32 @@ input.updt-input {
 .upload-skipped {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+/* The Date and Day columns disagree: ask which year the dates are in. */
+.upload-year {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid color-mix(in srgb, var(--orange) 70%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--orange) 12%, transparent);
+  animation: page-in 0.3s ease both;
+}
+
+.upload-year-text {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.upload-year .pill span {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+
+.upload-show {
+  justify-self: start;
 }
 
 .upload-actions {

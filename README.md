@@ -31,8 +31,9 @@ Everything is stored in the browser's `localStorage` on the device you are using
 ## Notes
 
 - The standard entry types are the `TYPES` list at the top of `js/app.js`. Types a user types in are not stored separately; they are collected from the saved entries.
-- Spreadsheets are read by `js/sheet.js`, in the browser and without a library: an `.xlsx` file is unpacked with the browser's own `DecompressionStream`. The column headings it looks for are the `HEADINGS` list at the top of that file. A workbook with several sheets shows a Sheet picker; it starts on the sheet that was open when the file was saved. Old `.xls` files are not supported.
-- The number of entries on a page is `PAGE_SIZE` at the top of `js/app.js`. Keep both values multiples of five so an entry's colour does not change from page to page.
+- Spreadsheets are read by `js/sheet.js`, in the browser and without a library: an `.xlsx` file is unpacked with the browser's own `DecompressionStream`. The column headings it looks for are the `HEADINGS` list at the top of that file. A workbook with several sheets shows a Sheet picker; it starts on the sheet that was open when the file was saved. An optional Day column is checked against the dates: it settles day/month order, and when the days fit the dates a year off, the upload offers that year. Old `.xls` files are not supported.
+- The number of entries on a page is `PAGE_SIZE` at the top of `js/app.js`.
+- Entry colours follow the company: on each day, every company takes the next of the five colours in the order it first appears, so one company's entries always match. The day can be sorted by the order entries were added or by company (`jobTracker:sort`).
 - Entries made with an earlier version may carry `contact`, `hours` and `status` values. The app no longer shows or edits them, but keeps them in storage and in JSON backups rather than deleting them.
 - PDF text uses the standard PDF fonts, which cover Latin characters. Emoji and non-Latin scripts are printed as `?` in the PDF (they display normally in the app).
 - To run it locally with a server: `python3 -m http.server` in this folder, then open <http://localhost:8000>. Offline support needs `https` or `localhost`; it is not available when the page is opened straight from a file.

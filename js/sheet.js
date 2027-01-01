@@ -3,17 +3,20 @@
  * Everything happens in the browser; the file is never sent anywhere.
  *
  * A sheet is expected to have a heading row with a Date column, and a Format and/or Title column:
- * Date gives the day, Format becomes the entry's type and Title its description.
+ * Date gives the day, Format becomes the entry's type and Title its description. A Day column
+ * (Monday, Tue, …) is optional: when there is one, it is used to check the dates.
  */
 (function (root) {
   'use strict';
 
   var MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   // Headings are matched without regard to case; the first match in each list wins.
   var HEADINGS = {
     date: ['date'],
     type: ['format', 'formate', 'type'],
-    title: ['title', 'description', 'details']
+    title: ['title', 'description', 'details'],
+    day: ['day', 'weekday', 'day of week', 'day of the week']
   };
   var HEADING_SEARCH_ROWS = 20;
   var MIN_YEAR = 1900;
@@ -288,6 +291,29 @@
 
   var textOf = function (value) { return value == null ? '' : String(value).replace(/\s+/g, ' ').trim(); };
 
+  // "Saturday", "Sat" or "SAT." as 6; anything else as -1.
+  function weekdayOf(text) {
+    var word = text.toLowerCase().replace(/[^a-z]/g, '');
+    if (word.length < 3) return -1;
+    for (var i = 0; i < DAY_NAMES.length; i++) if (DAY_NAMES[i].indexOf(word) === 0) return i;
+    return -1;
+  }
+
+  function weekdayOfKey(key) {
+    return new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10))).getDay();
+  }
+
+  // The same day and month, "years" later (or earlier); null if there is no such day (29 February).
+  function shiftYear(key, years) {
+    return dateKey(Number(key.slice(0, 4)) + years, Number(key.slice(5, 7)), Number(key.slice(8, 10)));
+  }
+
+  // A date written as text that could be read two ways, settled: day first or month first.
+  function settle(date, monthFirst) {
+    if (typeof date !== 'object') return date;
+    return monthFirst ? dateKey(date.year, date.a, date.b) : dateKey(date.year, date.b, date.a);
+  }
+
   function findHeadings(rows) {
     for (var r = 0; r < rows.length && r < HEADING_SEARCH_ROWS; r++) {
       var names = rows[r].map(function (cell) { return textOf(cell).toLowerCase(); });
@@ -304,10 +330,72 @@
     return null;
   }
 
+  // A sheet with no heading row: the columns are told apart by what is in them. The Date column
+  // is the one whose cells read as dates, the Day column the one of weekday names; of the other
+  // columns with text, the first is the format and the next the title (the order a content
+  // calendar keeps them in). A single text column is a format when its values are short and
+  // repeat, and a title otherwise. Returns columns like findHeadings, with "guessed" set, or null.
+  function guessColumns(rows) {
+    var sample = rows.filter(function (row) { return row.some(function (cell) { return textOf(cell); }); }).slice(0, 40);
+    if (!sample.length) return null;
+    var width = Math.max.apply(null, sample.map(function (row) { return row.length; }));
+    var share = function (index, test) {
+      return sample.filter(function (row) { return test(row[index]); }).length / sample.length;
+    };
+    var isDate = function (value) {
+      if (typeof value === 'number') return value > 20000 && Boolean(serialToKey(value, rows.from1904));
+      return Boolean(readDate(textOf(value)));
+    };
+    var isDay = function (value) { return weekdayOf(textOf(value)) >= 0; };
+    var best = function (test, skip) {
+      var found = -1;
+      var top = 0.5; // at least half the rows
+      for (var i = 0; i < width; i++) {
+        if (skip.indexOf(i) !== -1) continue;
+        var part = share(i, test);
+        if (part >= top) {
+          found = i;
+          top = part + 1e-9;
+        }
+      }
+      return found;
+    };
+
+    var date = best(isDate, []);
+    if (date === -1) return null;
+    var day = best(isDay, [date]);
+    var text = [];
+    for (var i = 0; i < width; i++) {
+      if (i === date || i === day) continue;
+      if (sample.some(function (row) { return textOf(row[i]) && typeof row[i] !== 'number'; })) text.push(i);
+    }
+    if (!text.length) return null;
+    var type = text[0];
+    var title = text.length > 1 ? text[1] : -1;
+    if (text.length === 1) {
+      var values = sample.map(function (row) { return textOf(row[type]); }).filter(Boolean);
+      var distinct = new Set(values.map(function (v) { return v.toLowerCase(); })).size;
+      var longest = Math.max.apply(null, values.map(function (v) { return v.length; }));
+      if (longest > 24 || distinct > Math.max(3, values.length / 2)) {
+        title = type;
+        type = -1;
+      }
+    }
+    return { row: -1, date: date, day: day, type: type, title: title, guessed: true };
+  }
+
   // Turns the rows of a sheet into { items: [{ date, type, title }], blank, undated }.
   // "blank" counts dated rows with nothing to log; "undated" counts rows whose date could not be read.
+  //
+  // With a Day column, the dates are checked against it. When every date matches it a year later
+  // (or earlier), as happens when a sheet is copied into a new year and only the days are
+  // updated, the result also has
+  //   yearHint: { shift, checked, matches, example: { date, written, actual } }
+  // and each item a "shifted" date, so the person can choose. When some dates disagree with the
+  // Day column for no such reason, "dayMismatch" counts them. The dates themselves are never
+  // changed here.
   function extract(rows) {
-    var columns = findHeadings(rows);
+    var columns = findHeadings(rows) || guessColumns(rows);
     if (!columns) {
       throw problem('This sheet needs a heading row with a Date column, and a Format or Title column.');
     }
@@ -322,6 +410,7 @@
       var rawDate = cell(row, columns.date);
       var type = textOf(cell(row, columns.type));
       var title = textOf(cell(row, columns.title));
+      var weekday = weekdayOf(textOf(cell(row, columns.day)));
       var dateText = textOf(rawDate);
       if (!dateText && !type && !title) return; // an empty line
       var date = typeof rawDate === 'number' ? serialToKey(rawDate, rows.from1904) : readDate(dateText);
@@ -337,21 +426,70 @@
         if (date.a > 12) dayFirst++;
         if (date.b > 12) monthFirst++;
       }
-      found.push({ date: date, type: type, title: title });
+      found.push({ date: date, type: type, title: title, weekday: weekday });
     });
 
-    // Day first (2/1/2026 is 2 January) unless the file itself shows the month comes first.
+    // Day first (2/1/2026 is 2 January) unless the file itself shows the month comes first. When
+    // no date settles it (none has a part over 12), the Day column can: the reading whose
+    // weekdays match it best wins, allowing for a year that is off by one.
     var useMonthFirst = monthFirst > 0 && dayFirst === 0;
+    if (!dayFirst && !monthFirst) {
+      var votes = function (asMonthFirst) {
+        var best = 0;
+        [0, 1, -1].forEach(function (years) {
+          var count = 0;
+          found.forEach(function (item) {
+            if (item.weekday < 0 || typeof item.date !== 'object') return;
+            var key = settle(item.date, asMonthFirst);
+            key = key && years ? shiftYear(key, years) : key;
+            if (key && weekdayOfKey(key) === item.weekday) count++;
+          });
+          best = Math.max(best, count);
+        });
+        return best;
+      };
+      useMonthFirst = votes(true) > votes(false);
+    }
+
     var items = [];
     found.forEach(function (item) {
-      if (typeof item.date === 'object') {
-        var d = item.date;
-        item.date = useMonthFirst ? dateKey(d.year, d.a, d.b) : dateKey(d.year, d.b, d.a);
-      }
+      item.date = settle(item.date, useMonthFirst);
       if (item.date) items.push(item);
       else undated++;
     });
-    return { items: items, blank: blank, undated: undated };
+
+    var result = { items: items, blank: blank, undated: undated };
+    // No heading row: say which column was taken for what, so the person can check it.
+    if (columns.guessed) result.guessed = { date: columns.date, day: columns.day, type: columns.type, title: columns.title };
+    var checked = items.filter(function (item) { return item.weekday >= 0; });
+    var matching = function (years) {
+      return checked.filter(function (item) {
+        var key = years ? shiftYear(item.date, years) : item.date;
+        return key && weekdayOfKey(key) === item.weekday;
+      }).length;
+    };
+    var asWritten = matching(0);
+    if (checked.length && asWritten < checked.length) {
+      var shift = matching(1) >= matching(-1) ? 1 : -1;
+      var shifted = matching(shift);
+      if (shifted > asWritten && shifted >= checked.length * 0.8) {
+        var example = checked.filter(function (item) {
+          var key = shiftYear(item.date, shift);
+          return weekdayOfKey(item.date) !== item.weekday && key && weekdayOfKey(key) === item.weekday;
+        })[0];
+        result.yearHint = {
+          shift: shift,
+          checked: checked.length,
+          matches: shifted,
+          example: { date: example.date, written: DAY_NAMES[example.weekday], actual: DAY_NAMES[weekdayOfKey(example.date)] }
+        };
+        items.forEach(function (item) { item.shifted = shiftYear(item.date, shift) || item.date; });
+      } else {
+        result.dayMismatch = checked.length - asWritten;
+      }
+    }
+    items.forEach(function (item) { delete item.weekday; });
+    return result;
   }
 
   // Reads a File the user picked and returns what extract() returns, plus:
